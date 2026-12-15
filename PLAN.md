@@ -28,7 +28,10 @@
 | | FLEURS th_th test สตรีมแค่ 40 คลิปแรกลง volume `datasets` (revision `70bb2e84…`, CC-BY-4.0, ไม่ดาวน์โหลด tar 593 MB เต็ม) | เสร็จ |
 | | **Smoke test OpenThai ONNX ใน Docker** (python:3.12-slim, onnxruntime 1.32.0, 8 threads, 16 CPUs): ถอดไทยได้ถูกต้องอ่านรู้เรื่อง, `empty = 0`; 40 คลิป 454.9 s: TDT 74.4× (median 0.146 s/คลิป), CTC 93.7× (0.107 s) | ผ่าน |
 | | CER คร่าวๆ บน 40 คลิป (normalise หยาบ ไม่ใช่ scorer ของ leaderboard): TDT 11.08, CTC 11.56 — **ห้ามอ้างเป็นผล benchmark** (ชื่อฝรั่ง/คำอังกฤษ/ตัวเลขยังไม่ถูกแปลง) แต่ทิศทาง CTC แย่กว่า TDT ตรงกับที่ต้นฉบับอ้าง | ข้อมูลประกอบ |
-| ถัดไป | engine-nemo smoke test (Typhoon ASR Edge) · Dockerfile/compose จริง · ดาวน์โหลด Whisper 3 ตัว + แปลง int8 · FLEURS test เต็ม + `score.py` (Phase 1) | รอทำ |
+| 2026-12-16 | **engine-nemo** (`engines/nemo`, `compose.yaml`, `engines/common.py`, `tests/smoke_engine.py`): image 3.21 GB build ผ่านครั้งแรก (torch 2.13.0+cpu, NeMo `cf724ac`), `engines/nemo/requirements.lock` บันทึกเวอร์ชันที่ติดตั้งจริง | ผ่าน |
+| | Smoke test ผ่าน HTTP 40 คลิปเดิม (454.9 s, 8 threads, NeMo): **Typhoon ASR Edge** TDT 65.4× (median 0.173 s) · CTC 128.9× (0.080 s) · rough CER 12.30 / 13.74 · **OpenThai ผ่าน NeMo** TDT 69.7× · rough CER **11.08 = เท่ากับ ONNX TDT** (parity เบื้องต้น; ยังต้องเทียบข้อความทุกตัวอักษรใน Phase 1) | ผ่าน |
+| | **timestamp ของ NeMo ใช้ได้** แต่ "word" ของ NeMo = ตัดที่ช่องว่างของข้อความ ซึ่งภาษาไทยแทบไม่มีช่องว่าง → ได้ช่วงยาวเป็นวลี/ประโยค ไม่ใช่คำ (เช่น 1 "คำ" ยาว 5 วินาที) → **ต้องใช้ timestamp ระดับ token/char ของ NeMo แล้วตัดคำด้วย pythainlp** เหมือนที่วางไว้กับ OpenThai ONNX (แก้ใน Phase 6c) | ข้อค้นพบ |
+| ถัดไป | `compose` เพิ่ม engine-onnx · ดาวน์โหลด Whisper 3 ตัว + แปลง int8 (engine-whisper) · FLEURS test เต็ม + `score.py` (Phase 1) · เปลี่ยน Dockerfile ให้ใช้ lock เมื่อเสถียร | รอทำ |
 
 **สังเกตจากการรัน:** ตัวเลข x-realtime ใน Docker (TDT 74×) ต่ำกว่าที่การ์ดอ้างบน Xeon 8 core (110×) — เทียบตรงไม่ได้ (คนละ CPU, คลิปสั้น 11 s เฉลี่ย, ยังไม่ได้ปรับ threads) ต้องวัดจริงใน Phase 4 รวมเทียบ native vs Docker
 
@@ -213,7 +216,7 @@ bench (profile "bench") ──▶ engine-* ตัวเดียวกัน (�
     | engine | รายประโยค | รายคำ | วิธี |
     |---|---|---|---|
     | OpenThai (ONNX) | ✓ | ✓ | `asr.py` ใช้ frontend/sessions ของ `EdgeASR` + greedy loop ของเราที่จด frame (คัดลอก ~40 บรรทัด, `ponytail:` comment) · เวลา = offset ชิ้น + frame × 0.08 s · ข้อความต้องตรง `EdgeASR.transcribe` ทุกตัวอักษร |
-    | Typhoon ASR Edge (NeMo) | ✓ | ✓ | `transcribe(..., timestamps=True)` ของ NeMo (offset ระดับ char/word) |
+    | Typhoon ASR Edge (NeMo) | ✓ | ✓ | `transcribe(..., timestamps=True)` ของ NeMo — **ใช้ระดับ `char`/token ไม่ใช่ `word`** (word ของ NeMo ตัดที่ช่องว่าง = วลียาวสำหรับไทย; ยืนยันจากการรันจริง 2026-12-16) แล้วตัดคำด้วย pythainlp |
     | Whisper (faster-whisper) | ✓ | ✓ | `word_timestamps=True` (Whisper แยกไทยเป็นหน่วย token ตาม unicode) |
     | Typhoon API | ✓ (ระดับชิ้น ≤ 28 s) | ✗ | API คืนแค่ `text` → เวลาจากขอบชิ้นที่เราตัดเอง |
     - รวมเป็นรูปแบบเดียว: token/คำพร้อมเวลา → ตัดคำด้วย `pythainlp` → ประโยคใหม่เมื่อเงียบ ≥ 0.5 s หรือยาว > 15 s หรือขอบชิ้น · ความมั่นใจรายคำเท่าที่ engine ให้ได้ (OpenThai/NeMo จาก softmax, Whisper จาก word probability)

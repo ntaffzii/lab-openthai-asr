@@ -1,0 +1,26 @@
+# Services are added phase by phase: engine-nemo now; engine-onnx, engine-whisper, web, bench follow (PLAN.md Rev 7).
+name: lab-openthai-asr
+
+services:
+  engine-nemo:
+    build:
+      context: ./engines
+      dockerfile: nemo/Dockerfile
+    restart: unless-stopped
+    mem_limit: 6g
+    environment:
+      THREADS: "8"
+    volumes:
+      - hf-cache:/cache
+    # no published port: only other services on the compose network (web, bench) can reach it
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  hf-cache:
+    external: true                 # created by the first model download (docker volume create hf-cache)
+  datasets:
+    external: true

@@ -1,0 +1,13 @@
+fastapi==0.168.1
+huggingface_hub==2.7.0
+librosa==1.0.1
+nemo-toolkit @ git+https://github.com/NVIDIA-NeMo/Speech.git@cf724ac337d1ebc7d0dda1e23fb80916f52927a5
+numpy==2.5.5
+onnx==1.23.2
+python-multipart==0.0.34
+sentencepiece==0.2.3
+soundfile==0.14.0
+torch==2.13.0+cpu
+torchmetrics==1.9.0
+transformers==5.27.1
+uvicorn==0.57.0
