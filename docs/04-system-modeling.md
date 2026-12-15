@@ -1,0 +1,143 @@
+# System Modeling — lab-openthai-asr
+
+## Entity-Relationship Diagram
+
+```mermaid
+erDiagram
+  recordings ||--o{ transcripts : "ถอดด้วยหลายโมเดล"
+  recordings ||--o{ reference_segments : "เฉลย"
+  recordings ||--o{ jobs : ""
+  transcripts ||--o{ segments : ""
+  jobs |o--o| transcripts : "ผลลัพธ์"
+```
+
+## Data Models
+
+เวลาเก็บเป็น ISO-8601 UTC; ข้อความเก็บเป็น NFC; `PRAGMA user_version` = เวอร์ชัน schema.
+
+```sql
+recordings(
+  id TEXT PRIMARY KEY, title TEXT, source_name TEXT, audio_path TEXT,
+  duration_s REAL, reviewed INTEGER DEFAULT 0, created_at TEXT)
+
+transcripts(
+  id TEXT PRIMARY KEY,
+  recording_id TEXT REFERENCES recordings ON DELETE CASCADE,
+  model TEXT,              -- openthai-edge | typhoon-asr-edge | typhoon-whisper-turbo | typhoon-whisper-large-v3 | typhoon-isan-whisper | typhoon-api
+  options_json TEXT, model_version TEXT,   -- revision ที่ pin ไว้ / วันที่รัน (cloud)
+  elapsed_model_s REAL, elapsed_total_s REAL, cer REAL NULL, created_at TEXT)
+
+segments(
+  transcript_id TEXT REFERENCES transcripts ON DELETE CASCADE, idx INTEGER,
+  start_s REAL, end_s REAL, text TEXT,
+  words_json TEXT,         -- [[คำ, start_s, end_s, ความมั่นใจ|null], ...]; typhoon-api = null
+  PRIMARY KEY (transcript_id, idx))
+
+reference_segments(
+  recording_id TEXT REFERENCES recordings ON DELETE CASCADE, idx INTEGER,
+  start_s REAL, end_s REAL, text TEXT,
+  base_transcript_id TEXT NULL, edited INTEGER DEFAULT 0,
+  PRIMARY KEY (recording_id, idx))
+
+jobs(
+  id TEXT PRIMARY KEY, recording_id TEXT REFERENCES recordings ON DELETE CASCADE,
+  model TEXT, options_json TEXT,
+  status TEXT,             -- queued | running | done | error | cancelled
+  pieces_done INTEGER, pieces_total INTEGER, error TEXT,
+  transcript_id TEXT NULL, created_at TEXT, updated_at TEXT)
+```
+
+กฎ: transcript + segments เขียนใน transaction เดียวตอน job เสร็จ (ยกเลิก/error กลางทางไม่มีแถวค้าง) · CER ของ transcript = เทียบเฉลยหลัง normalise แบบเดียวกับ benchmark คิดเมื่อ `recordings.reviewed = 1` (ก่อนหน้านั้นแสดง "CER เฉพาะประโยคที่แก้") · ลบ recording ลบแถวลูกทั้งหมดและไฟล์เสียง
+
+**รูปแบบผล benchmark** (`results/*.json`): `{run_id, date, machine, runtime, model, model_revision, dataset, scorer, n_clips, metrics: {cer, cer_ci95, wer, syer, s, d, i, ...}, categories: {...}, speed: {x_realtime, median_s, p90_s, peak_ram_mb}}`
+
+## State Diagrams
+
+```mermaid
+stateDiagram-v2
+  [*] --> queued
+  queued --> running : worker หยิบงาน
+  running --> done : ครบทุกชิ้น + เขียน DB สำเร็จ
+  running --> error : engine ล่ม / ตอบผิด / 429 เกิน retry
+  running --> cancelled : ผู้ใช้ยกเลิก (หยุดที่ขอบชิ้น)
+  queued --> cancelled : ผู้ใช้ยกเลิก
+  running --> queued : web restart (เริ่มใหม่จากชิ้นแรก)
+  done --> [*]
+  error --> queued : ผู้ใช้กดลองใหม่
+```
+
+## API Contract Summary
+
+### web (ภายนอก, `127.0.0.1:8000`)
+
+| Method | Path | ทำอะไร |
+|---|---|---|
+| POST | `/api/recordings` | multipart `file`, `title?`, `models[]` (+ options) → ตรวจ/แปลงเสียง → 202 `{recording_id, job_ids}` |
+| POST | `/api/recordings/{id}/jobs` | ถอดเพิ่มด้วยโมเดลอื่น |
+| GET | `/api/jobs/{id}` · `/api/jobs/{id}/events` | สถานะ · SSE |
+| DELETE | `/api/jobs/{id}` | ยกเลิก |
+| GET | `/api/recordings` | `q`, `limit`, `offset` |
+| GET | `/api/recordings/{id}` | recording + transcripts + เฉลย |
+| PATCH | `/api/recordings/{id}` | `title`, `reviewed` |
+| PUT | `/api/recordings/{id}/reference/{idx}` | แก้ประโยคเฉลย (ข้อความว่าง = คืนค่าจากแทร็กฐาน) |
+| DELETE | `/api/recordings/{id}` | ลบทั้งหมด |
+| GET | `/api/recordings/{id}/audio` | Opus, HTTP Range → 206 |
+| GET | `/api/recordings/{id}/waveform` | peak envelope ย่อแล้ว |
+| GET | `/api/transcripts/{id}/export` | `format=srt|vtt|txt|json`, `timestamps=bool` (เฉลย: `/api/recordings/{id}/reference/export`) |
+| GET | `/api/models` | โมเดลที่ใช้ได้ + สถานะ engine + x-realtime ที่วัดไว้ |
+| GET | `/api/results` · `/api/info` | ผล benchmark · เครื่อง/เวอร์ชัน/พื้นที่ดิสก์ |
+| GET | `/`, `/recordings`, `/recordings/{id}`, `/recordings/{id}/compare`, `/benchmark`, `/docs`, `/redoc` | หน้าเว็บ/เอกสาร |
+
+**รหัสผิดพลาด:** 400 ไม่ใช่เสียง/ไม่มี audio stream · 413 เกิน 7,200 s หรือ 2.5 GB · 422 พารามิเตอร์ผิด (FastAPI) · 409 โมเดล cloud ไม่มี key · 503 engine ยังโหลด/ล่ม
+
+### Request/Response Shapes
+
+**SSE `/api/jobs/{id}/events`** (event: data JSON)
+- `queued` `{position}` · `progress` `{pieces_done, pieces_total, segments: [{idx, start_s, end_s, text}]}` · `done` `{transcript_id, elapsed_model_s, elapsed_total_s, x_realtime}` · `error` `{message}` · `cancelled` `{}`
+
+**engine `POST /transcribe`** → `{"text": "...", "words": [["สวัสดี", 0.32, 0.88, 0.97], ...], "model_seconds": 1.8}` (Typhoon API adapter: `words = []`)
+
+**export JSON** `{recording, model|"reference", segments: [{start_s, end_s, text, words: [[...]]}]}`
+
+## Sequence Diagrams
+
+### อัปโหลด → ถอดหลายโมเดล → ดูผล
+
+```mermaid
+sequenceDiagram
+  actor U as ผู้ใช้
+  participant W as web
+  participant Q as คิว (worker)
+  participant E as engine-*
+  participant D as SQLite/volume
+  U->>W: POST /api/recordings (ไฟล์ + models[])
+  W->>W: PyAV อ่าน duration (เกิน 7200 s → 413)
+  W->>D: บันทึก Opus + แถว recordings + jobs
+  W-->>U: 202 {recording_id, job_ids}
+  U->>W: GET /api/jobs/{id}/events (SSE)
+  loop ทีละ job
+    Q->>W: ถอดรหัส ตัดชิ้นตามช่วงเงียบ
+    loop ทีละชิ้น
+      Q->>E: POST /transcribe (WAV ชิ้น)
+      E-->>Q: text + words + model_seconds
+      Q-->>U: SSE progress (segment ใหม่)
+    end
+    Q->>D: transaction: transcripts + segments, job = done
+    Q-->>U: SSE done
+  end
+```
+
+### แก้เฉลยและคิด CER
+
+```mermaid
+sequenceDiagram
+  actor U as ผู้ใช้
+  participant W as web
+  participant D as SQLite
+  U->>W: PUT /reference/{idx} (ข้อความที่แก้)
+  W->>D: upsert reference_segments (edited = 1)
+  U->>W: PATCH /recordings/{id} {reviewed: true}
+  W->>W: score.py: normalise + CER ทุก transcript เทียบเฉลย
+  W->>D: อัปเดต transcripts.cer
+  W-->>U: 200 + CER ต่อโมเดล
+```

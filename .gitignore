@@ -1,0 +1,11 @@
+.env
+data/
+models/
+tools/*.exe
+results/raw/
+__pycache__/
+*.pyc
+.venv*/
+web/static/css/app.css
+*.db
+*.ogg

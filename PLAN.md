@@ -1,0 +1,381 @@
+# แผน Lab ทดสอบ OpenThai2.1-ASR-Edge-20261205 (+ คู่เทียบ Typhoon)
+
+> สถานะ: **รออนุมัติ** (ยังไม่เขียนโค้ด) · เริ่ม 2026-12-15 · ล่าสุด Rev 7 (2026-12-16)
+
+## บันทึกการแก้แผน
+- **Rev 1:** แผนทดสอบ 5 phase (smoke test, scorer, ความแม่นยำ, ความยาวไฟล์, ความเร็ว)
+- **Rev 2:** เพิ่ม Web UI, tech stack, API
+- **Rev 3:** backend เป็น Flask (ภายหลังยกเลิก)
+- **Rev 4:** กลับมาใช้ FastAPI (ต้องการ `/docs`) + Jinja + Tailwind v4 + Basecoat + Lucide + Chart.js
+- **Rev 5:** ยืนยัน Basecoat, อัปโหลดเสียงยาวสูงสุด 2 ชั่วโมง, Phase D เอกสารชุดเต็ม
+- **Rev 6:** timestamp รายประโยค + รายคำ, benchmark ภาษาไทยเชิงลึก, หน้าประวัติ/ดูข้อความที่แก้ได้, SQLite + เสียง Opus
+- **Rev 7 (ฉบับนี้ — เรียบเรียงใหม่ทั้งไฟล์ เนื้อหา Rev 1–6 ที่ยังใช้อยู่คงไว้ครบ):**
+  - **Docker Compose ทุกอย่าง แยก service** (แทน "ไม่ใช้ Docker" ของ Rev 5)
+  - **หลายโมเดล เลือกใช้ได้ในเว็บและเทียบกันได้:** OpenThai Edge, Typhoon ASR Edge, Typhoon Whisper Turbo / Large-v3 / Isan, Typhoon API (cloud ฟรี)
+  - Typhoon ASR Edge repo id ยืนยันแล้ว = `typhoon-ai/typhoon-asr-edge`
+  - Whisper รันด้วย **faster-whisper int8 บน CPU** · ไม่ใช้ GPU · ไม่ใช้ iApp API (เสียเงิน — OpenThai รันในเครื่องเท่านั้น)
+  - การถอดเสียงเปลี่ยนจาก "stream ในคำขอเดียว" เป็น **คิวงานเบื้องหลัง + SSE** (Whisper ใหญ่ช้า, หลายโมเดลต่อไฟล์)
+  - ฐานข้อมูลแยก `recordings` (ไฟล์เสียง + เฉลย) กับ `transcripts` (ผลของแต่ละโมเดล)
+
+## ความคืบหน้า (ลงมือแล้ว)
+| วันที่ | สิ่งที่ทำ | ผล |
+|---|---|---|
+| 2026-12-16 | **Phase D** เอกสารชุดเต็ม: README, AGENTS, CLAUDE, DESIGN, docs/01–05 (ตรวจแล้วไม่มี emoji ใน DESIGN/05) | เสร็จ |
+| 2026-12-16 | `git init` (ยังไม่มี commit, ยังไม่กำหนด license), `.gitignore`, `.env.example` | เสร็จ |
+| 2026-12-16 | **Phase 0 (บางส่วน)** — ผู้ใช้เลือก: ใช้ RAM Docker 16 GB ไปก่อน (ไม่แตะ `.wslconfig`), ดาวน์โหลดชุดเล็กก่อน | |
+| | ดาวน์โหลดเข้า volume `hf-cache` ที่ revision ที่ pin: OpenThai `3791e157165e9f72d1c7010858de5228203be860` (399 MB), Typhoon ASR Edge `da33d5b3ddb219e9151baf2b4429dfe50cfdc0f8` (152 MB) | เสร็จ |
+| | อ่าน `onnx/edge_onnx.py` แล้วก่อนรัน (ไม่มี network/exec แปลกปลอม; `int8` ต้องรัน `quantize` เองเพราะ repo ไม่มีไฟล์ int8) | เสร็จ |
+| | FLEURS th_th test สตรีมแค่ 40 คลิปแรกลง volume `datasets` (revision `70bb2e84…`, CC-BY-4.0, ไม่ดาวน์โหลด tar 593 MB เต็ม) | เสร็จ |
+| | **Smoke test OpenThai ONNX ใน Docker** (python:3.12-slim, onnxruntime 1.32.0, 8 threads, 16 CPUs): ถอดไทยได้ถูกต้องอ่านรู้เรื่อง, `empty = 0`; 40 คลิป 454.9 s: TDT 74.4× (median 0.146 s/คลิป), CTC 93.7× (0.107 s) | ผ่าน |
+| | CER คร่าวๆ บน 40 คลิป (normalise หยาบ ไม่ใช่ scorer ของ leaderboard): TDT 11.08, CTC 11.56 — **ห้ามอ้างเป็นผล benchmark** (ชื่อฝรั่ง/คำอังกฤษ/ตัวเลขยังไม่ถูกแปลง) แต่ทิศทาง CTC แย่กว่า TDT ตรงกับที่ต้นฉบับอ้าง | ข้อมูลประกอบ |
+| ถัดไป | engine-nemo smoke test (Typhoon ASR Edge) · Dockerfile/compose จริง · ดาวน์โหลด Whisper 3 ตัว + แปลง int8 · FLEURS test เต็ม + `score.py` (Phase 1) | รอทำ |
+
+**สังเกตจากการรัน:** ตัวเลข x-realtime ใน Docker (TDT 74×) ต่ำกว่าที่การ์ดอ้างบน Xeon 8 core (110×) — เทียบตรงไม่ได้ (คนละ CPU, คลิปสั้น 11 s เฉลี่ย, ยังไม่ได้ปรับ threads) ต้องวัดจริงใน Phase 4 รวมเทียบ native vs Docker
+
+## Decisions (ยืนยันกับผู้ใช้)
+| เรื่อง | เลือก | ผลต่อระบบ | Rev |
+|---|---|---|---|
+| ผู้ใช้ / ที่รัน | ผู้ใช้คนเดียว บนเครื่องนี้ | bind `127.0.0.1`, ไม่มี login | 5 |
+| การรัน | **Docker Compose ทุก service** (Docker Desktop 29 + WSL2 มีแล้ว) | web + engine แยกตาม runtime, benchmark ผ่าน profile | 7 |
+| โมเดลในเว็บ | **เลือกได้หลายโมเดลต่อไฟล์ แล้วเทียบกัน** | คิวงาน, หน้าเทียบผล | 7 |
+| โมเดลที่รองรับ | OpenThai Edge · Typhoon ASR Edge · Typhoon Whisper Turbo / Large-v3 / Isan · Typhoon API (`typhoon-asr-realtime`) | 3 engine + 1 adapter cloud | 7 |
+| Hardware | **CPU เท่านั้น** | ไม่มี GPU ใน compose | 7 |
+| Cloud API | **Typhoon API (ฟรี, beta)** ใช้ได้ · iApp API ไม่ใช้ | API key ใน `.env`, เตือนว่าเสียงออกนอกเครื่อง | 7 |
+| Whisper runtime | **faster-whisper (CTranslate2) int8** | ต้องแปลงโมเดล + ตรวจ CER เทียบ transformers | 7 |
+| เก็บประวัติ | SQLite | `sqlite3` stdlib, ไม่ใช้ ORM | 6 |
+| เก็บเสียง | Opus 32 kbps mono (2 ชั่วโมง ≈ 30 MB) | ไฟล์ต้นฉบับลบหลังแปลง | 6 |
+| Timestamp | รายประโยค + รายคำ | วิธีต่างกันตาม engine | 6 |
+| แก้ข้อความ | แก้ได้ + ใช้เป็นเฉลย | เฉลยผูกกับ recording → คิด CER ได้ทุกโมเดล | 6/7 |
+| UI kit | Basecoat (shadcn แบบ HTML) | ไม่มี Node/React | 5 |
+| อัปโหลด | ทุกฟอร์แมตที่ PyAV อ่านได้ + อัดไมค์, ≤ 2 ชั่วโมง | ดู "ข้อจำกัดไฟล์" | 5 |
+| เอกสาร | ชุดเต็มแบบ `lab-jp-en-th` | Phase D ก่อนเขียนโค้ด | 5 |
+
+## Goal
+ตรวจสอบบนเครื่องนี้ว่า `iapp/OpenThai2.1-ASR-Edge-20261205` (1) ใช้งานได้จริง (2) แม่นยำเท่าที่อ้างไหม (3) รับไฟล์ยาวได้แค่ไหน (4) เร็วแค่ไหน และ (5) เก่ง/อ่อนภาษาไทยด้านไหนเมื่อเทียบกับโมเดลตระกูล Typhoon ทั้งตัวเล็กและตัวใหญ่ — สรุปเป็นรายงานที่รันซ้ำได้ พร้อมเว็บ lab สำหรับถอดเสียงไฟล์จริงด้วยหลายโมเดล ดู timestamp อ่าน เทียบ แก้ และเก็บประวัติ
+
+## ข้อเท็จจริงจากต้นฉบับ
+
+### OpenThai2.1-ASR-Edge (iApp)
+| หัวข้อ | ค่า |
+|---|---|
+| สถาปัตยกรรม | FastConformer 16 ชั้น กว้าง 256, หัว TDT + CTC, ไม่ใช่ streaming |
+| ขนาด | 33.14M พารามิเตอร์, `.nemo` 133 MB, ONNX fp32 ~259 MB |
+| อินพุต/เอาต์พุต | 16 kHz mono → ไทยไม่มีวรรคตอน, ตัวเลขเป็นคำอ่าน, **ไม่มี timestamp (ยังไม่ทดสอบ)** |
+| ความยาวต่อครั้ง | NeMo ~30 s/ไฟล์ · `transcribe.py` / `edge_onnx.py file` ตัดตามช่วงเงียบ (energy-based) ชิ้นละ ≤ 300 s |
+| ความเร็วที่อ้าง | Xeon 8468 8 threads: TDT 110×, CTC 185× · M3 Max ONNX: TDT 175×, CTC 246× · RAM ~0.5 GB |
+| CER ที่อ้าง (TDT, leaderboard normalization) | FLEURS 7.21 · Isan 5.58 · TVSpeech 8.06 · GigaSpeech2 12.60 · LOTUSDIS ใกล้ 21.17 / ไกล 56.19 · ถ่วงน้ำหนัก **16.45** (Typhoon ASR Edge 22.70) |
+| ด้วย scorer แบบ Typhoon | TVSpeech 7.45 · gigaspeech2-typhoon 4.45 · LOTUSDIS ใกล้ 21.73 / ไกล 56.75 |
+| CTC vs TDT | CTC เร็วกว่า ~1.7× แต่ผิดเพิ่ม ~1 ตัว/100 (dev 10.40 vs 9.41) |
+| ข้อจำกัด | ไมค์ไกลแย่, อังกฤษปนสะกดพลาด, คลิปสั้นอาจได้ค่าว่าง, ไม่มี VAD, ภาษาถิ่นมีแค่กลาง + อีสาน |
+| License | OpenThai Community License 1.1 — ส่วนตัว/วิจัยฟรี |
+| repo ให้มา | `benchmark/hyps/*.jsonl` ผลถอดทุกคลิป (ไม่มี reference/scorer/dataset id), `onnx/edge_onnx.py`, `transcribe.py` |
+
+### คู่เทียบตระกูล Typhoon
+| โมเดล | repo | ขนาด / ฐาน | runtime ที่ใช้ | License | ตัวเลขที่เผยแพร่ |
+|---|---|---|---|---|---|
+| Typhoon ASR Edge | `typhoon-ai/typhoon-asr-edge` | 33.1M FastConformer TDT+CTC (`.nemo` 133 MB) — ขนาดเท่า OpenThai | NeMo (CPU) | CC-BY-SA-4.0 (weights), Apache-2.0 (code) | gigaspeech2-typhoon 6.63 · TVSpeech 7.38 · LOTUSDIS ใกล้ 31.58 |
+| Typhoon Whisper Turbo | `typhoon-ai/typhoon-whisper-turbo` | ~0.8B, Whisper large-v3-turbo (decoder 4 ชั้น), 1.62 GB | faster-whisper int8 | MIT + OpenTyphoon T&C | กราฟในการ์ดเท่านั้น (ไม่มีตัวเลขเป็นข้อความ) |
+| Typhoon Whisper Large-v3 | `typhoon-ai/typhoon-whisper-large-v3` | ~1.55B, Whisper large-v3, 6.18 GB | faster-whisper int8 | MIT + OpenTyphoon T&C | ตาราง Edge: gigaspeech2-typhoon 4.51 · TVSpeech 4.74 · LOTUSDIS ใกล้ 26.41 |
+| Typhoon Isan Whisper | `typhoon-ai/typhoon-isan-asr-whisper` | 769M, Whisper **medium** (ต่อจาก biodatlab whisper-th-medium), 3.06 GB | faster-whisper int8 | Apache-2.0 + OpenTyphoon T&C | CER อีสาน 0.0885 (ไม่ระบุชุดข้อมูลในข้อความ) |
+| Typhoon API | `https://api.opentyphoon.ai/v1` model `typhoon-asr-realtime` (114M) | cloud, OpenAI-compatible `audio.transcriptions` | HTTP | ฟรี beta "as-is", **เก็บ usage data** | 100 requests/นาที · ไม่ระบุขนาด/ความยาวไฟล์สูงสุด · คืนแค่ `text` (ไม่มี timestamp) |
+
+**ข้อควรระวังเรื่องตัวเลข:** CER ต่างกันมากตาม normalization (Typhoon ASR Edge บน GigaSpeech2 = 6.63 ในเปเปอร์หนึ่ง, 13.39 ในอีกเปเปอร์) → **เทียบเฉพาะตัวเลขที่ผ่าน scorer เดียวกันบนคลิปชุดเดียวกัน**
+
+## เครื่องที่ใช้ทดสอบ
+Ryzen 7 5700X (8C/16T) · RAM 32 GB · GTX 1060 3GB (ไม่ใช้) · Windows 11 · Docker Desktop 29.10 + Compose v5.8 (WSL2) · Python 3.12 · H: ว่าง ~78 GB
+
+## Assumptions
+- ใช้ส่วนตัว/วิจัย → อยู่ในเงื่อนไข license ทุกโมเดล (CC-BY-SA ของ Typhoon ASR Edge มีผลเมื่อแจกจ่ายต่อเท่านั้น)
+- วัด **CER** เป็นหลัก; WER (ตัดคำ pythainlp) และ SyER เป็นตัวเสริม
+- LOTUSDIS ใช้ subset (~500 คลิป/ไมค์)
+- Whisper Large-v3 บน CPU ช้า → ใน benchmark ใช้ subset แบบสุ่มแบ่งชั้นถ้าชุดใหญ่ (เช่น GigaSpeech2 2,000 จาก 8,823 คลิป) และระบุไว้ในรายงาน
+- Typhoon API ส่งเฉพาะ **ข้อมูลสาธารณะ** ใน benchmark; ไฟล์ของผู้ใช้ส่งเมื่อผู้ใช้ติ๊กเลือกเองในเว็บเท่านั้น
+
+## Options considered
+**A. Runtime OpenThai** — ONNX (เลือก: เบา, เส้นทาง Edge จริง) vs NeMo (ใช้ตรวจ parity ใน engine-nemo)
+**B. ตรวจความแม่นยำ** — ตรวจ scorer กับ hyps ของเขาก่อน (เลือก) vs ถอดเองเลย
+**C. Whisper บน CPU** — faster-whisper int8 (เลือกโดยผู้ใช้: เร็วกว่าหลายเท่า, มี word timestamp) vs transformers ตามการ์ด (ใช้เป็นตัวตรวจ parity 200 คลิป)
+**D. จัด service ใน Docker**
+1. **web + engine แยกตาม runtime, สัญญา HTTP เดียวกัน** ✅ — แต่ละ runtime มี dependency ของตัวเอง (onnxruntime / torch+NeMo / CTranslate2) ไม่ชนกัน, จำกัด RAM/CPU ราย service ได้, benchmark กับเว็บเรียก engine ทางเดียวกัน · ข้อเสีย: มี HTTP hop (เล็กมากเทียบเวลาถอด) · cost: medium
+2. image เดียวรวมทุกอย่าง — ง่ายกว่าแต่ image ใหญ่ ~10 GB, dependency ชน (numpy/torch), rebuild ช้า · cost: small แต่เสี่ยง
+3. web native + Docker เฉพาะ engine หนัก — ผู้ใช้ไม่เลือก
+**E. รูปแบบงานถอดเสียง**
+1. **คิวงานใน process ของ web + SQLite + SSE** ✅ — ไม่ต้องมี Redis/Celery, งานยาวไม่ผูกกับหน้าเว็บ (ปิดแล้วกลับมาดูได้) · cost: small–medium
+2. Redis + ARQ แบบ `lab-jp-en-th` — เกินจำเป็นสำหรับผู้ใช้คนเดียว
+3. stream ในคำขอเดียว (Rev 4–6) — ใช้ไม่ได้แล้วเมื่อหนึ่งไฟล์มีหลายโมเดลและ Whisper Large ใช้เวลาเป็นชั่วโมง
+
+## Chosen approach
+ONNX สำหรับ OpenThai + ตรวจ scorer กับ hyps ก่อน + engine แยกตาม runtime ใน Compose + คิวงานใน web — ได้ทั้ง benchmark ที่เชื่อถือได้และเว็บหลายโมเดลโดยไม่เพิ่มโครงสร้างพื้นฐานเกินผู้ใช้คนเดียว
+
+## สถาปัตยกรรม (Docker Compose)
+```
+เบราว์เซอร์ ──HTTP/SSE──▶ web (FastAPI + Jinja + SQLite + คิวงาน 1 worker)
+                             │  ถอดรหัสเสียง (PyAV) → ตัดชิ้นตามช่วงเงียบ → ส่งทีละชิ้น
+                             ├──▶ engine-onnx    : OpenThai Edge (onnxruntime)        :8001
+                             ├──▶ engine-nemo    : Typhoon ASR Edge (+ OpenThai .nemo) :8002
+                             ├──▶ engine-whisper : Typhoon Whisper Turbo/Large-v3/Isan :8003
+                             └──▶ Typhoon API (cloud, adapter ใน web, ต้องมี TYPHOON_API_KEY)
+bench (profile "bench") ──▶ engine-* ตัวเดียวกัน (ผ่าน HTTP)  → results/*.json
+```
+- **สัญญา engine เดียวกันทุกตัว:** `POST /transcribe` (WAV 16 kHz mono ≤ 300 s, `model`, `options`) → `{text, tokens|words: [[ข้อความ, start, end, ความมั่นใจ?]], model_seconds}` · `GET /health` · `GET /models`
+- **web เป็นคนตัดชิ้นเสมอ** → progress ราย ชิ้น, ยกเลิกได้ที่ขอบชิ้น, timestamp ต่อกันด้วย offset ของชิ้น · ขนาดชิ้นตาม engine: OpenThai/Typhoon Edge ≤ 300 s (ค่าเริ่มต้น), Whisper ≤ 28 s (หน้าต่าง Whisper 30 s), Typhoon API ≤ 28 s (ไม่รู้เพดานของเขา — ปลอดภัยไว้ก่อน)
+- **ทำทีละงานทั้งระบบ** (1 worker) → CPU ไม่แย่งกัน ความเร็วที่วัดเชื่อถือได้ · Typhoon API ยกเว้น: ส่งพร้อมกัน ≤ 4 ชิ้น, เคารพ 100 req/นาที, backoff เมื่อได้ 429
+- **โหลดโมเดลแบบ lazy** ใน engine แล้วค้างไว้ (Whisper ทั้ง 3 int8 รวม ~3.5 GB RAM)
+- **Ports:** เปิดออกนอกแค่ `web` ที่ `127.0.0.1:8000`; engine คุยกันในเครือข่ายภายในของ compose เท่านั้น
+- **Volumes:**
+  - `appdata` (named volume): `lab.db` + `audio/` — **ห้ามวาง SQLite บน bind mount ของไดรฟ์ Windows** (ล็อกไฟล์ผ่าน WSL2 ไม่น่าเชื่อถือ)
+  - `hf-cache` (named): โมเดลจาก Hugging Face + โมเดล CTranslate2 ที่แปลงแล้ว
+  - `datasets` (named): ชุดทดสอบ (อ่านเร็วกว่า bind mount มาก)
+  - `./results` (bind): ผล benchmark JSON ให้เปิดดูจาก Windows ได้
+  - คำสั่ง `run.ps1 backup` คัดลอก `appdata` ออกมาเป็นไฟล์ `.tar` บน H:
+- **ทรัพยากร:** `.wslconfig` ให้ WSL2 ใช้ RAM 24 GB, 16 threads · `mem_limit` ราย service (web 2 GB, engine-onnx 2 GB, engine-nemo 6 GB, engine-whisper 8 GB)
+- **Profiles:** ปกติ `docker compose up` = web + engine ทั้ง 3 · `--profile bench` เพิ่ม service `bench` · `--profile dev` เพิ่ม `tailwind --watch` + uvicorn `--reload` ผ่าน bind mount โค้ด
+- **Secrets:** `.env` (ไม่เข้า git, มี `.env.example`) — `TYPHOON_API_KEY` ไม่บันทึกลง log/DB/HTML; ถ้าไม่มี key ตัวเลือก Typhoon API ในเว็บเป็นสีเทาพร้อมเหตุผล
+
+## Steps
+
+### Phase D — เอกสารโปรเจกต์ชุดเต็ม (ก่อนเขียนโค้ด, skill project-docs-prep, รูปแบบ `lab-jp-en-th`)
+- `README.md`, `AGENTS.md` (คำสั่ง compose/test + hard constraints), `CLAUDE.md` (ชี้ไป AGENTS.md), `DESIGN.md` (token ธีม, ฟอนต์ไทย, กฎ component, ห้าม emoji ใน UI)
+- `docs/01-project-overview.md` · `02-system-requirements.md` (FR/NFR, เพดาน 2 ชั่วโมง, โมเดลที่รองรับ) · `03-tech-stack-architecture.md` (compose, engine contract) · `04-system-modeling.md` (ERD, API, SSE events, sequence: อัปโหลด → คิว → engine → เทียบ) · `05-ux-ui-design.md` (หน้าจอ, flow, สถานะ, breakpoint)
+- PLAN.md คงไว้เป็นบันทึกการตัดสินใจ
+
+### Phase 0 — Setup + smoke test
+1. `.wslconfig`, `.env.example`, `compose.yaml`, Dockerfile ราย service (base `python:3.12-slim`, ติดตั้งด้วย `uv`, pin เวอร์ชันทุก package + revision ของ HF repo)
+2. ดาวน์โหลดโมเดลเข้า `hf-cache`: OpenThai (`onnx/*`, `benchmark/*`, `.nemo`), Typhoon ASR Edge, Whisper 3 ตัว → แปลง Whisper เป็น CTranslate2 int8 (`ct2-transformers-converter --quantization int8`) — **อ่าน `edge_onnx.py`, `transcribe.py`, และไฟล์ `.py`/pickle ที่มากับ repo ก่อนรัน** (`training_args.bin` ของ Whisper เป็น pickle → ไม่โหลด)
+3. ทุก engine ถอด 1 ไฟล์ (wav 16k, mp3 44.1k stereo, wav 8k) ได้ข้อความไทย = ผ่าน · Typhoon API ถอด 1 คลิป FLEURS ได้
+4. `edge_onnx.py speed` ใน container เทียบกับรัน native 1 ครั้ง → รู้ overhead ของ Docker/WSL2
+
+### Phase 1 — Scorer + ตรวจกับตัวเลขต้นฉบับ
+5. `prep_data.py`: manifest JSONL (`audio_filepath`, `text`, `id`, metadata) สำหรับ FLEURS th_th test (1,021), Typhoon Isan test (499), GigaSpeech2 th test (8,823), TVSpeech (570), gigaspeech2-typhoon (1,000), LOTUSDIS subset · *(dataset id ต้องค้นยืนยันตอนลงมือ)*
+6. `score.py`: NFC + normalization แบบ leaderboard (ตัวเลขเป็นคำอ่าน, ขยาย ๆ, ตัดวรรคตอน/ช่องว่าง, lowercase) → CER pooled + per-clip + 95% CI bootstrap 2,000 ครั้ง · และโหมด scorer แบบ Typhoon (mean per-clip, cap 100%)
+7. คิดคะแนน `benchmark/hyps/fleurs.jsonl` ของ iApp → ต้องได้ **7.21 ± 0.1** ก่อนไปต่อ
+
+### Phase 2 — ความแม่นยำ (เมทริกซ์โมเดล)
+8. รันทุกชุด × ทุก config ผ่าน `bench`:
+   | โมเดล | config |
+   |---|---|
+   | OpenThai Edge | ONNX TDT/CTC × fp32/int8 · NeMo TDT (parity) |
+   | Typhoon ASR Edge | NeMo TDT / CTC |
+   | Typhoon Whisper Turbo | faster-whisper int8 (+ transformers fp32 200 คลิป เพื่อ parity) |
+   | Typhoon Whisper Large-v3 | faster-whisper int8 (subset ชุดใหญ่) (+ parity 200 คลิป) |
+   | Typhoon Isan Whisper | faster-whisper int8 — ชุด Isan เป็นหลัก + FLEURS เพื่อดูภาษากลาง |
+   | Typhoon API | FLEURS + Isan + TVSpeech เท่านั้น (ข้อมูลสาธารณะ) |
+9. ตรวจ: OpenThai TDT fp32 ≈ hyps ของ iApp (CER ต่าง < 0.2) · Typhoon ASR Edge ที่เรารัน ≈ 7.38 TVSpeech / 6.63 gigaspeech2-typhoon (scorer แบบ Typhoon, ห่างไม่เกิน 0.5)
+10. `myset`: งานในประวัติที่ "ตรวจครบแล้ว" → ตัดตามเวลาประโยคของเฉลย → เข้า benchmark (ไม่ส่งเข้า Typhoon API เว้นแต่ผู้ใช้สั่ง `--allow-cloud`)
+11. Robustness: noise SNR 20/10/5/0 dB, 8 kHz, MP3 64 kbps, speed 0.9×/1.1×, คลิป < 1 s, เงียบล้วน, ไทยปนอังกฤษ
+
+### Phase 2b — Benchmark ภาษาไทยเชิงลึก (`analyze.py`)
+ใช้ผล decode จาก Phase 2 ทั้งหมด (ไม่รันโมเดลซ้ำ) · ทุกตัวเลขมี 95% CI · ทุกโมเดลผ่าน scorer และคลิปชุดเดียวกัน · เทียบคู่แบบ paired bootstrap (OpenThai vs แต่ละตัว)
+
+**ก. ตัวชี้วัด**
+| ตัวชี้วัด | วิธี | ทำไมสำคัญกับภาษาไทย |
+|---|---|---|
+| CER | หลัก, normalization + NFC | ไทยไม่มีเว้นวรรคคำ จึงเสถียรที่สุด |
+| WER | ตัดคำ `pythainlp` newmm ทั้งสองฝั่ง | เทียบงานที่รายงาน WER — ระบุตัวตัดคำเสมอ |
+| SyER | `pythainlp` syllable tokenize | ใกล้สิ่งที่หูได้ยิน |
+| S / D / I | ตัวแทน / ตัวหาย / ตัวเกิน | OpenThai อ้างว่า "ทิ้งคำสั้นตอนพูดเร็ว"; Whisper ขึ้นชื่อเรื่อง "แต่งเพิ่ม" (hallucination) → ดู I บนเสียงเงียบ |
+| คลิปว่าง / พูดเกิน / พูดซ้ำวน | % ว่าง, ตัวอักษรบนเสียงเงียบ, n-gram ซ้ำ ≥ 3 รอบ | จุดอ่อนต่างกันระหว่าง transducer กับ Whisper |
+
+**ข. หมวดข้อผิดของอักขระไทย** (จาก alignment ระดับตัวอักษร)
+- วรรณยุกต์ ่ ้ ๊ ๋ · สระบน/ล่าง ิ ี ึ ื ุ ู ั ็ · สระหน้า เ แ โ ใ ไ · ะ า ำ · ตัวสะกด · การันต์ ์ · ๆ ฯ
+- **CER แบบตัดวรรณยุกต์ vs ปกติ** → สัดส่วนความผิดที่มาจากวรรณยุกต์
+- ตาราง confusion อันดับต้น (ตัวอักษร/คำ) เช่น ค↔ข, ์ หาย, ไ↔ใ, คำพ้องเสียง
+
+**ค. หมวดเนื้อหา:** ตัวเลข/วันที่/เงิน · คำอังกฤษปน (สะกดอังกฤษถูกไหม หรือเขียนเป็นอักษรไทย) · ชื่อเฉพาะ (ถ้ามี tag) · ประโยคสั้น < 2 s / ยาว > 20 s
+**ง. หมวดสภาพเสียง/ผู้พูด:** อ่าน vs พูดธรรมชาติ/ทีวี · อีสาน (OpenThai vs Typhoon Isan Whisper) · ไมค์ใกล้/ไกล · เพศ (FLEURS) · ความเร็วพูด 3 ช่วง · เสียงดัดแปลงจาก Phase 2 ข้อ 11
+**จ. ความคุ้ม:** กราฟ CER vs ความเร็ว (x-realtime) vs RAM ทุกโมเดล — ตอบว่า "แลกความแม่นเท่าไรกับความเร็วเท่าไร"
+**ฉ. ผลลัพธ์:** `results/thai_analysis.json`, ส่วนใน REPORT.md, หน้า Benchmark, **คลัง 20 คลิปที่ผิดมากสุดต่อโมเดล** (ฟังได้, ไฮไลต์จุดผิด)
+
+### Phase 3 — ข้อจำกัดความยาวไฟล์ + ความแม่นของ timestamp
+12. `long_audio.py`: ต่อคลิป FLEURS เป็น 30 s / 1 / 5 / 15 / 30 / 60 / 120 นาที (รู้ขอบคลิปจริง)
+13. OpenThai: ไม่ตัด (หาจุดที่ RAM/CER พัง) vs ตัดตามช่วงเงียบ 28/60/120/300 s · โมเดลอื่น: ใช้ขนาดชิ้นมาตรฐานของ engine
+14. Timestamp: |เวลาเริ่มประโยคที่ทำนาย − ขอบจริง| median/p90 ต่อโมเดล · เป้า OpenThai median < 0.3 s · หา offset คงที่ไว้ชดเชย
+15. สรุปความยาวสูงสุดที่ส่งตรงได้, ขนาดชิ้นที่แนะนำ, เวลาที่ต้องใช้กับไฟล์ 2 ชั่วโมงของแต่ละโมเดล
+
+### Phase 4 — ความเร็ว
+16. x-realtime, median/p90 ต่อคลิป, peak RAM: OpenThai ONNX threads 1/4/8/16 × TDT/CTC × fp32/int8 · Typhoon ASR Edge NeMo 8 threads · Whisper int8 threads 8/16 (beam 1 และ 5)
+17. Docker vs native (OpenThai ONNX) เพื่อบอก overhead
+18. OpenThai NeMo vs ONNX (parity ข้อความ + ความเร็ว) — Typhoon ASR Edge เทียบความเร็วกับ OpenThai แบบ NeMo เท่านั้น (runtime เดียวกัน)
+19. Typhoon API: เวลา round-trip ต่อชิ้น (รายงานแยก ไม่นับเป็นความเร็วของโมเดล)
+
+### Phase 5 — รายงาน
+20. `REPORT.md`: ตอบ 5 คำถามใน Goal, ตาราง "อ้าง vs วัดได้", เมทริกซ์โมเดล, คำแนะนำ (โมเดลไหนเหมาะงานแบบไหน, config ที่แนะนำ), ข้อจำกัด/license ของแต่ละโมเดล
+21. ทุก phase เขียน `results/*.json` รูปแบบเดียว → REPORT.md + หน้า Benchmark
+
+### Phase 6 — Web
+22. **6a หน้า "ถอดเสียง" (`/`)**
+    - อัปโหลด (เลือกไฟล์ + ลากวาง: wav, mp3, m4a, aac, flac, ogg, opus, webm, mp4/mkv ที่มีเสียง) หรืออัดจากไมค์ · ≤ 2 ชั่วโมง (เตือนในเบราว์เซอร์ก่อนส่ง + server ตรวจซ้ำ) · progress อัปโหลด
+    - **เลือกโมเดล (ติ๊กได้หลายตัว):** แต่ละตัวแสดง ขนาด, **เวลาที่คาดว่าจะใช้กับไฟล์นี้** (จาก x-realtime ที่วัดใน Phase 4), ป้าย "ส่งเสียงออกนอกเครื่อง" สำหรับ Typhoon API, ป้าย "สำหรับภาษาอีสาน" สำหรับ Isan Whisper · ตัวเลือกขั้นสูงพับไว้ (head TDT/CTC, fp32/int8, ขนาดชิ้น, beam)
+    - กดเริ่ม → สร้าง recording + งานต่อโมเดลเข้าคิว → แสดงรายการงานพร้อม progress (ชิ้นที่เสร็จ/ทั้งหมด, เวลาที่เหลือ) ผ่าน SSE, ยกเลิกรายงานได้, **ปิดหน้าแล้วกลับมาดูได้**
+    - เสร็จแต่ละโมเดล → แสดงข้อความ + ตัวเลข (เวลาโมเดล, เวลารวม, x-realtime) + ปุ่มเปิดหน้าดูข้อความ / หน้าเทียบ
+23. **6b หน้า "Benchmark" (`/benchmark`)** — ตาราง CER อ้าง vs วัดได้ + CI, เมทริกซ์โมเดล × ชุดข้อมูล, หมวดข้อผิดภาษาไทย, กราฟ CER vs ความเร็ว vs RAM, ความยาวไฟล์ vs เวลา/RAM, คลังคลิปที่ผิดมากสุด, ข้อมูลเครื่อง/เวอร์ชัน
+24. **6c Timestamp ราย engine**
+    | engine | รายประโยค | รายคำ | วิธี |
+    |---|---|---|---|
+    | OpenThai (ONNX) | ✓ | ✓ | `asr.py` ใช้ frontend/sessions ของ `EdgeASR` + greedy loop ของเราที่จด frame (คัดลอก ~40 บรรทัด, `ponytail:` comment) · เวลา = offset ชิ้น + frame × 0.08 s · ข้อความต้องตรง `EdgeASR.transcribe` ทุกตัวอักษร |
+    | Typhoon ASR Edge (NeMo) | ✓ | ✓ | `transcribe(..., timestamps=True)` ของ NeMo (offset ระดับ char/word) |
+    | Whisper (faster-whisper) | ✓ | ✓ | `word_timestamps=True` (Whisper แยกไทยเป็นหน่วย token ตาม unicode) |
+    | Typhoon API | ✓ (ระดับชิ้น ≤ 28 s) | ✗ | API คืนแค่ `text` → เวลาจากขอบชิ้นที่เราตัดเอง |
+    - รวมเป็นรูปแบบเดียว: token/คำพร้อมเวลา → ตัดคำด้วย `pythainlp` → ประโยคใหม่เมื่อเงียบ ≥ 0.5 s หรือยาว > 15 s หรือขอบชิ้น · ความมั่นใจรายคำเท่าที่ engine ให้ได้ (OpenThai/NeMo จาก softmax, Whisper จาก word probability)
+    - Export: SRT, WebVTT, TXT (มี/ไม่มีเวลา), JSON — เลือกโมเดลหรือเฉลย
+25. **6d หน้า "ประวัติ" (`/recordings`)** — ตาราง recording (ชื่อ, ความยาว, วันที่ไทย พ.ศ. ผ่าน `Intl.DateTimeFormat("th-TH")`, โมเดลที่ถอดแล้ว + สถานะ, มีเฉลยไหม, CER ต่อโมเดลถ้ามีเฉลย), ค้นชื่อ/ข้อความ, ลบ (dialog ยืนยัน), พื้นที่ดิสก์รวม, ปุ่ม "ถอดเพิ่มด้วยโมเดลอื่น" (ไม่ต้องอัปโหลดใหม่)
+26. **6e หน้า "ดูข้อความ" (`/recordings/{id}`)** — แท็บเลือกแทร็ก: แต่ละโมเดล | เฉลย · เครื่องเล่น + ข้อความรายประโยค + เวลา, ไฮไลต์ตามเสียง, คลิกคำ/เวลาเพื่อกระโดด, ค้นหา, แก้ไข (สร้าง/แก้เฉลย), ติ๊ก "ตรวจครบแล้ว", export
+27. **6f หน้า "เทียบ" (`/recordings/{id}/compare`)** — เลือก 2 แทร็ก (โมเดล A vs B หรือ โมเดล vs เฉลย) แสดงสองคอลัมน์จัดแนวตามเวลา (ใช้ประโยคของแทร็กซ้ายเป็นหน้าต่างเวลา คำของแทร็กขวาวางตามเวลา; Typhoon API วางตามชิ้น) · ไฮไลต์ตัวที่ต่างแบบพิสูจน์อักษร · ปุ่ม "ข้ามไปจุดที่ต่างถัดไป" · CER ของแต่ละแทร็กเทียบเฉลยที่หัวหน้า (ถ้ามีเฉลย)
+
+## Tech stack
+| ชั้น | ใช้ | เหตุผล |
+|---|---|---|
+| Container | **Docker Compose** (Docker Desktop + WSL2), image `python:3.12-slim` + `uv`, multi-stage | แยก dependency ราย runtime, รันซ้ำได้ทุกเครื่อง, แก้ปัญหา NeMo บน Windows |
+| Web | `fastapi` + `uvicorn` + `python-multipart` + `jinja2` | `/docs` อัตโนมัติ, validate ด้วย type, SSE ด้วย `StreamingResponse` |
+| คิวงาน | thread worker 1 ตัวใน web + ตาราง `jobs` ใน SQLite | ไม่ต้องมี Redis/Celery; งานค้างตอน restart → ตั้งเป็น `queued` ใหม่ตอนเริ่ม |
+| ความคืบหน้า | **SSE** (`EventSource` ของเบราว์เซอร์) | ทางเดียว server→browser พอ, reconnect เอง |
+| ถอดรหัส/แปลงเสียง | `av` (PyAV, ffmpeg ในตัว) | อ่านทุกฟอร์แมต, resample 16 kHz, encode Opus |
+| engine-onnx | `onnxruntime` + `sentencepiece` + `numpy` + `EdgeASR`/`asr.py` | ตรงกับที่ iApp วัด |
+| engine-nemo | `torch` CPU + `nemo_toolkit[asr]` (pin ตาม model card OpenThai: torch 2.13 + NeMo commit `cf724ac`) | รัน Typhoon ASR Edge และ OpenThai `.nemo` |
+| engine-whisper | `faster-whisper` (CTranslate2 int8) · `transformers` ใน profile bench สำหรับ parity เท่านั้น | เร็วบน CPU, word timestamp ในตัว |
+| Typhoon API | `httpx` เรียก `POST /v1/audio/transcriptions` แบบ OpenAI-compatible | ไม่ต้องลง SDK `openai` ทั้งก้อน |
+| ประเมินผล | `jiwer`, `pythainlp`, `datasets`, `numpy` (bootstrap) | มาตรฐาน, รองรับไทย |
+| วัดทรัพยากร | `psutil` ใน engine + `docker stats` | peak RAM ราย service |
+| DB | SQLite (`sqlite3` stdlib, WAL, `foreign_keys=ON`, `PRAGMA user_version`) | ไฟล์เดียวใน named volume |
+| CSS / UI | Tailwind v4 standalone CLI (build ใน Dockerfile, ตรวจ checksum) + **Basecoat** (vendored, pin, `hunvreus/basecoat` MIT) | หน้าตา shadcn ไม่ต้องมี Node |
+| Icons / กราฟ | Lucide SVG (เฉพาะที่ใช้) · Chart.js (vendored) | เบา, offline |
+| เครื่องเล่น | `<audio>` + canvas waveform + Web Audio | ไม่ต้องมี library |
+| ฟอนต์ | IBM Plex Sans Thai + IBM Plex Mono (self-host), `tabular-nums` | อ่านไทยง่าย, ตัวเลขไม่กระโดด |
+| ทดสอบ | assert self-check ใน `score.py`/`analyze.py`/`asr.py` · `test_api.py` (TestClient + engine ปลอม) · `compose run bench smoke` · ตรวจในเบราว์เซอร์ | พอสำหรับ lab |
+
+**ตั้งใจไม่ใช้:** Node/npm/React, Redis/Celery/ARQ, Nginx (เว็บเปิดแค่ localhost), ORM/Alembic, SQLite FTS5 (ตัดคำไทยไม่ได้ → `LIKE`), GPU/CUDA image, iApp cloud API, SDK `openai`, keyword boosting ของ Typhoon ASR Edge (นอกขอบเขต), Kubernetes
+
+## ทิศทางการออกแบบ (ui-design-engineering — Shape)
+- **ผู้ใช้/งาน:** ผู้ทดสอบโมเดลคนเดียว ใช้บ่อย → เปิดมาเข้าหน้าถอดเสียงทันที ไม่มี landing page
+- **โทน:** เครื่องมือวัดในห้องแล็บ — เรียบ, ธีม neutral ของ shadcn (zinc), accent สีเดียว · **สีประจำโมเดล** ชุดเล็กที่ผ่านเกณฑ์ตาบอดสี ใช้กับกราฟ/ป้ายเท่านั้น และมีชื่อกำกับเสมอ (ไม่พึ่งสีอย่างเดียว)
+- **Signature:** waveform ที่มีเส้นแบ่งจุดตัดชิ้น + ข้อความของแต่ละชิ้นเรียงตรงกัน · ไฮไลต์ความต่างแบบเครื่องหมายพิสูจน์อักษร (ตัวแทน/ตัวหาย/ตัวเกิน ใช้ทั้งสีและขีดเส้น)
+- **เมนูบน:** `ถอดเสียง | ประวัติ | Benchmark` + ลิงก์ `API docs`
+- **หน้าดูข้อความ / หน้าเทียบ — "อ่านง่าย ไม่ลายตา"**
+  - คอลัมน์เดียวกว้าง ≤ ~42em (หน้าเทียบ 2 คอลัมน์ แต่ละคอลัมน์ ≥ 28em; จอแคบสลับเป็นแท็บ) · เวลาอยู่ซ้าย mono สีจาง คลิกได้ · ใช้ช่องว่างแยกประโยค ไม่ใช้การ์ด/เส้นต่อประโยค
+  - ข้อความ 18 px (S/M/L จำใน `localStorage`), `line-height` 1.8–1.9, `lang="th"`, ห้าม `word-break: break-all`, **ไม่แทรกช่องว่างระหว่างคำไทย**
+  - พื้นไม่ขาวจัด/ดำสนิท, ข้อความหลักคอนทราสต์ ≥ 7:1, รอง ≥ 4.5:1 · ประโยคที่เล่น = พื้นอ่อน 1 ระดับ, คำที่เล่น = ขีดเส้นใต้ (ไม่กระพริบสี)
+  - เครื่องเล่นติดล่าง: เล่น/หยุด, ±5 s, ความเร็ว 0.75–2×, เวลา, waveform เล็ก · คีย์ลัด Space, J/L, ↑/↓ (บอกใน tooltip)
+  - เลื่อนตามเสียง (หยุดเมื่อผู้ใช้เลื่อนเอง + ปุ่มกลับ), `prefers-reduced-motion` → กระโดดแทนเลื่อนนุ่ม
+  - ค้นหาในหน้า + `<mark>` · แก้ไขในที่ (Ctrl+Enter / Esc) · ป้าย "แก้แล้ว" · คำไม่มั่นใจ: ปิดเป็นค่าเริ่มต้น เปิดแล้วเป็นเส้นประจาง + ปุ่มไปคำถัดไป
+  - มือถือ: เวลาอยู่บรรทัดบนของประโยค, เครื่องเล่นติดล่าง, ปุ่มแตะ ≥ 44 px
+- **สถานะ:** ว่าง (ไม่มีไฟล์/ประวัติ/ค้นไม่เจอ/ยังไม่มีผล benchmark), อัปโหลด, อยู่ในคิว (ลำดับที่), กำลังถอด (ชิ้น x/y + เวลาที่เหลือ + ยกเลิก), เสร็จ, ข้อความว่าง, error (ไฟล์เสีย/ยาวเกิน/ไมค์ถูกปฏิเสธ/engine ล่ม/Typhoon API ไม่มี key หรือติด rate limit), engine ยังโหลดโมเดลอยู่
+- **หลีกเลี่ยง:** gradient ม่วง, glow, emoji, การ์ดซ้อนการ์ด, hero, animation วนไม่หยุด, uppercase ห่างๆ · ผ่าน anti-slop gate ก่อนส่งมอบ
+
+## API (web)
+| Method | Path | ทำอะไร |
+|---|---|---|
+| `POST` | `/api/recordings` | multipart `file`, `title?`, `models[]` (+ options ราย model) → ตรวจ/แปลงเสียง → สร้าง recording + jobs → **202** `{recording_id, job_ids}` |
+| `POST` | `/api/recordings/{id}/jobs` | ถอดเพิ่มด้วยโมเดลอื่นจากเสียงที่เก็บไว้ |
+| `GET` | `/api/jobs/{id}` · `/api/jobs/{id}/events` | สถานะ · SSE: `queued` (ลำดับ) → `progress` (ชิ้น, segment ใหม่) → `done` / `error` / `cancelled` |
+| `DELETE` | `/api/jobs/{id}` | ยกเลิก (หยุดที่ขอบชิ้น, ลบ transcript ที่ไม่ครบ) |
+| `GET` | `/api/recordings` | รายการ (`q`, `limit`, `offset`) |
+| `GET` | `/api/recordings/{id}` | recording + transcripts ทุกโมเดล + เฉลย |
+| `PATCH` | `/api/recordings/{id}` | ชื่อ, `reviewed` (คำนวณ CER ทุกโมเดลใหม่) |
+| `PUT` | `/api/recordings/{id}/reference/{idx}` | แก้ประโยคเฉลย (ครั้งแรกคัดลอกจากแทร็กที่เลือกเป็นจุดเริ่ม) |
+| `DELETE` | `/api/recordings/{id}` | ลบทั้งหมด + ไฟล์เสียง |
+| `GET` | `/api/recordings/{id}/audio` | Opus รองรับ HTTP Range (206) |
+| `GET` | `/api/transcripts/{id}/export` | `format=srt\|vtt\|txt\|json`, `timestamps=bool` (เฉลย: `/api/recordings/{id}/reference/export`) |
+| `GET` | `/api/models` | โมเดลที่ใช้ได้ + สถานะ engine + x-realtime ที่วัดไว้ (ใช้ประเมินเวลา) |
+| `GET` | `/api/results` · `/api/info` | ผล benchmark · ข้อมูลเครื่อง/เวอร์ชัน/พื้นที่ดิสก์ |
+| `GET` | `/`, `/recordings`, `/recordings/{id}`, `/recordings/{id}/compare`, `/benchmark` | หน้าเว็บ |
+| `GET` | `/docs`, `/redoc` | เอกสาร API |
+
+**ข้อจำกัดไฟล์ (ตัวจริงคือความยาว 2 ชั่วโมง):** ขนาด ≤ 2.5 GB (413) → PyAV อ่าน duration จาก container เกิน 7,200 s → 413 ทันที → ถอดรหัสจริงนับ sample ซ้ำ (เกินก็หยุด) → ไม่ใช่เสียง/ไม่มี audio stream → 400 · ค่าคงที่ `MAX_SECONDS = 7200`, `MAX_BYTES` บนหัว `app.py` · พารามิเตอร์ผิด → 422 อัตโนมัติ · หน่วยความจำ: เสียง 2 ชั่วโมง 16 kHz float32 ≈ 460 MB
+
+## ข้อมูลใน SQLite (`store.py`)
+```sql
+recordings(id TEXT PK, title, source_name, audio_path, duration_s REAL,
+           reviewed INT DEFAULT 0, created_at TEXT)          -- เวลาเก็บ ISO UTC แสดงเป็นเวลาไทย
+transcripts(id TEXT PK, recording_id REFERENCES recordings ON DELETE CASCADE,
+            model TEXT, options_json TEXT, model_version TEXT,
+            elapsed_model_s REAL, elapsed_total_s REAL, cer REAL NULL, created_at TEXT)
+segments(transcript_id REFERENCES transcripts ON DELETE CASCADE, idx INT,
+         start_s REAL, end_s REAL, text TEXT, words_json TEXT,  -- [[คำ, start, end, ความมั่นใจ|null], ...]
+         PRIMARY KEY (transcript_id, idx))
+reference_segments(recording_id REFERENCES recordings ON DELETE CASCADE, idx INT,
+         start_s REAL, end_s REAL, text TEXT, base_transcript_id TEXT, edited INT,
+         PRIMARY KEY (recording_id, idx))
+jobs(id TEXT PK, recording_id, model, options_json, status TEXT,  -- queued|running|done|error|cancelled
+     pieces_done INT, pieces_total INT, error TEXT, transcript_id TEXT NULL, created_at, updated_at)
+```
+- เขียน transcript + segments ใน transaction เดียวตอนงานเสร็จ · ข้อความเก็บเป็น NFC
+- CER ต่อโมเดลคิดเมื่อมีเฉลยที่ "ตรวจครบแล้ว" (ผ่าน normalization เดียวกับ benchmark)
+
+## โครงไฟล์
+```
+lab-openthai-asr/
+  PLAN.md  REPORT.md  README.md  AGENTS.md  CLAUDE.md  DESIGN.md  docs/01–05
+  compose.yaml  .env.example  .wslconfig.example  run.ps1   # up | dev | bench <ชื่อ> | backup | logs
+  web/
+    Dockerfile  pyproject.toml
+    app.py  store.py  jobs.py  audio.py  engines.py   # engines.py = client ของ engine + adapter Typhoon API
+    templates/  base transcribe recordings viewer compare benchmark _icons
+    static/  css/input.css  js/{transcribe,viewer,compare,benchmark}.js  vendor/{basecoat,chart,fonts}
+  engines/
+    common.py                      # สัญญา HTTP เดียวกัน (FastAPI เล็กๆ) — copy เข้าแต่ละ image
+    onnx/    Dockerfile  server.py  asr.py
+    nemo/    Dockerfile  server.py
+    whisper/ Dockerfile  server.py  convert.py
+  bench/
+    Dockerfile  prep_data.py  run_matrix.py  score.py  analyze.py  long_audio.py  parity_whisper.py
+  tests/  test_api.py
+  results/                         # bind mount: JSON ผล benchmark
+```
+
+## Risks / edge cases
+**ความถูกต้องของการวัด**
+- Normalization ไม่ตรง → กันด้วยข้อ 7 · Dataset id/ชื่อไฟล์ไม่ตรงกับ hyps → ยังคิด pooled CER ได้ · บางชุด (GigaSpeech2) อาจ gated / จำกัดเชิงพาณิชย์
+- **faster-whisper int8 ≠ transformers fp32** → parity 200 คลิป ต่างได้ไม่เกิน 0.3 CER ไม่งั้นรายงานทั้งสองค่า
+- **ตัวเลขใน Docker ≠ native** (WSL2 VM) → วัด overhead ข้อ 17 และระบุใน REPORT
+- **การตัดชิ้นของเรา ≠ วิธีของแต่ละเจ้า** (Whisper ปกติใช้หน้าต่าง 30 s ของตัวเอง) → รายงานด้วยว่า Whisper แบบ long-form ของ faster-whisper เองได้ CER เท่าไรบนไฟล์ยาว 1 ชุด
+- **Typhoon API**: ไม่ระบุเพดานขนาด/ความยาว, ไม่มี timestamp, beta "as-is", **เก็บ usage data** → ใช้กับข้อมูลสาธารณะใน benchmark, ไฟล์ผู้ใช้ต้องติ๊กเอง + ป้ายเตือน · ผลอาจเปลี่ยนตามเวลา (โมเดลฝั่งเขาอัปเดตได้) → บันทึกวันที่รัน
+- Typhoon Isan Whisper เป็นฐาน medium ไม่ใช่ large → อย่าสรุปว่า "Whisper ใหญ่ทำอีสานได้แค่นี้"
+- ตัวเลขที่การ์ด Whisper ให้เป็นภาพกราฟ ไม่มีตัวเลขข้อความ → ใช้ตัวเลขที่เราวัดเอง
+
+**Docker / ระบบ**
+- **SQLite บน bind mount ของ Windows** ล็อกไม่น่าเชื่อถือ → named volume + คำสั่ง backup
+- Image ใหญ่ (NeMo+torch ~8–10 GB) อยู่ใน disk ของ Docker Desktop (ปกติไดรฟ์ C:) → ตรวจพื้นที่ C: ก่อน build หรือย้าย disk image ไป H:
+- Docker Desktop ให้ RAM WSL2 ค่าเริ่มต้นครึ่งหนึ่ง (16 GB) → ตั้ง `.wslconfig` 24 GB
+- NeMo pin ที่ git commit ต้องการ build tools (Cython) → ทำใน build stage, cache layer
+- Engine โหลดโมเดลช้าครั้งแรก (Whisper Large ~10–30 s) → `/health` บอกสถานะ "กำลังโหลด" ให้เว็บแสดง
+- Engine ล่มกลางงาน → job เป็น `error` พร้อมข้อความ, compose `restart: unless-stopped`
+- งานค้างตอน web restart → เริ่มใหม่ตั้งแต่ชิ้นแรก (ไม่ทำ resume — `ponytail:` เพิ่มเมื่อไฟล์ยาวถี่)
+- โค้ดจาก HF (`edge_onnx.py`, `transcribe.py`) อ่านก่อนรัน · ไม่โหลด `training_args.bin` (pickle)
+
+**Timestamp / ภาษาไทย**
+- OpenThai timestamp ยังไม่มีใครตรวจ → วัดใน Phase 3, ค่าชดเชย `TIME_OFFSET_S` ราย engine (ปุ่มปรับเทียบที่ตั้งใจเหลือไว้)
+- คัดลอก decode loop ของ iApp → pin revision + assert ข้อความตรงกันบน 100 คลิป
+- Whisper word timestamp ภาษาไทยมาจาก cross-attention ซึ่งคลาดได้มากกว่า transducer → วัดแยกต่อโมเดลในข้อ 14
+- คำไทยกับ token ไม่ตรงขอบ → เวลาใช้ token ของตัวอักษรแรก
+- ฟอนต์ไทยโดน line-height แน่นตัด → ≥ 1.8 ในหน้าข้อความ
+- ฉบับแก้ที่ผู้ใช้พิมพ์มีวรรคตอน/เลขอารบิก → normalization เดียวกันก่อนคิด CER
+
+**เว็บ**
+- ไฟล์ไมค์ webm/opus (Chrome) หรือ mp4/aac (Safari) → PyAV · ไมค์ใช้ได้แค่ `localhost`
+- 2 ชั่วโมงด้วย Whisper Large บน CPU อาจใช้หลายชั่วโมง → แสดงเวลาที่คาดก่อนกดเริ่ม, งานอยู่ในคิวแม้ปิดหน้า
+- Opus ใน Safari รุ่นเก่า → ถ้าต้องรองรับเปลี่ยนเป็น AAC · กระโดดในไฟล์ยาวต้องได้ 206 Range
+- Waveform ไฟล์ยาว → server ส่ง peak envelope ที่ย่อแล้ว (ไม่ decode ทั้งไฟล์ในเบราว์เซอร์)
+- หน้าเทียบไฟล์ 2 ชั่วโมงมี ~500+ ประโยค → render ทีละช่วงตามการเลื่อน (content-visibility) ไม่ใช่ทั้งหมดทีเดียว
+- ดิสก์โต ~15 MB/ชั่วโมงเสียง → แสดงพื้นที่ใช้, ลบเอง
+
+## Verification
+- Phase 0: ทุก engine + Typhoon API ถอดไฟล์ตัวอย่างได้ข้อความไทยที่อ่านรู้เรื่อง; `docker compose up` ครั้งเดียวขึ้นครบ, `/health` ทุก engine เป็น ready
+- `score.py` self-check (ตัวเลข→คำ, ๆ, วรรคตอน, NFC, CER สตริงที่รู้ค่า) · hyps ของ iApp บน FLEURS ได้ 7.21 ± 0.1
+- OpenThai TDT fp32 ที่รันเอง ≈ hyps (ต่าง < 0.2) · Typhoon ASR Edge ≈ ตัวเลขที่เผยแพร่ (ต่าง ≤ 0.5) · faster-whisper vs transformers ต่าง ≤ 0.3
+- `analyze.py` self-check (ตัวอย่างที่รู้หมวด เช่น ่ หาย → วรรณยุกต์) · ผลรวม S/D/I = จำนวน edit · ทุกโมเดลใช้คลิปชุดเดียวกันทุกคลิป
+- Timestamp: `asr.py` = `EdgeASR.transcribe` ทุกตัวอักษร (100 คลิป, TDT/CTC) · median error OpenThai < 0.3 s · SRT/VTT เปิดใน VLC ตรงเสียง
+- `test_api.py` (engine ปลอม): 202 + jobs ถูกสร้าง, SSE ส่ง progress→done, ยกเลิกแล้วไม่มี transcript ค้าง, ไฟล์ไม่ใช่เสียง → 400, 2:00:10 → 413, 1:59:50 ผ่าน, `models=xyz` → 422, ไม่มี `TYPHOON_API_KEY` → ตัวเลือกปิดพร้อมเหตุผล, key ไม่โผล่ใน log/response
+- ประวัติ: อัปโหลดครั้งเดียวถอด 3 โมเดล → เห็นครบในประวัติ · ถอดเพิ่มไม่ต้องอัปโหลดใหม่ · แก้เฉลย + ตรวจครบ → CER ทุกโมเดล · ลบแล้วเสียงหายจาก volume · restart web แล้วงานในคิวยังอยู่
+- UI (ไฟล์ 1 ชั่วโมงจริง, 1440 px และ 390 px, light/dark): เลื่อนลื่น, ไฮไลต์ตรงเสียง, กระโดดได้ (Network 206), วรรณยุกต์ไม่ถูกตัด, ไม่มีช่องว่างแปลกระหว่างคำไทย, หน้าเทียบจัดแนวตามเวลาถูก, keyboard ครบ, คอนทราสต์ผ่าน, ไม่มี console error, ผ่าน anti-slop gate
+- หน้า Benchmark แสดงตัวเลขเดียวกับ REPORT.md · ทุกตัวเลขใน REPORT รันซ้ำได้จาก `run.ps1 bench`
+
+## แหล่งอ้างอิง
+- OpenThai2.1-ASR-Edge: https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205
+- Typhoon ASR Edge: https://huggingface.co/typhoon-ai/typhoon-asr-edge · paper https://arxiv.org/abs/2611.39339
+- Typhoon Whisper Turbo: https://huggingface.co/typhoon-ai/typhoon-whisper-turbo
+- Typhoon Whisper Large-v3: https://huggingface.co/typhoon-ai/typhoon-whisper-large-v3
+- Typhoon Isan Whisper: https://huggingface.co/typhoon-ai/typhoon-isan-asr-whisper
+- Typhoon API: https://docs.opentyphoon.ai/en/api-reference/ · https://docs.opentyphoon.ai/en/asr/ · https://docs.opentyphoon.ai/en/rate-limits/ · https://docs.opentyphoon.ai/en/faq/
+- Typhoon ASR Real-time paper: https://arxiv.org/html/2601.13044v1
+- VISAI OpenSpeech: https://arxiv.org/pdf/2611.41102 · Paxa PoopeyASR: https://arxiv.org/pdf/2612.05198 · yesdoo-TH: https://huggingface.co/yesdoo/yesdoo-TH
+- Basecoat: https://github.com/hunvreus/basecoat · Tailwind standalone CLI: https://tailwindcss.com/blog/standalone-cli
