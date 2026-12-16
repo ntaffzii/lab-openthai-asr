@@ -21,8 +21,38 @@ wake = threading.Event()
 log = logging.getLogger("jobs")
 
 
+def typhoon_transcribe(wav: bytes) -> dict:
+    """One piece (<= 28 s) to the Typhoon API (OpenAI-compatible). It returns text only, so there are no word times.
+    model_seconds is the network round trip, not model speed. 100 requests/minute: back off on 429."""
+    key = models.typhoon_key()
+    if not key:
+        raise RuntimeError("ยังไม่ใส่ TYPHOON_API_KEY ใน .env")
+    for attempt in range(7):
+        t0 = time.perf_counter()
+        try:
+            r = httpx.post(
+                models.TYPHOON_URL, headers={"Authorization": f"Bearer {key}"}, timeout=120,
+                files={"file": ("piece.wav", wav, "audio/wav")}, data={"model": "typhoon-asr-realtime"},
+            )
+        except httpx.TransportError as e:
+            if attempt == 6:
+                raise RuntimeError("ติดต่อ Typhoon API ไม่ได้") from e
+            time.sleep(2**attempt)
+            continue
+        if r.status_code == 200:
+            return dict(text=r.json()["text"], model_seconds=time.perf_counter() - t0)
+        if r.status_code in (401, 403):  # never pass their message on: it may quote the key
+            raise RuntimeError("Typhoon API ไม่รับ key นี้")
+        if r.status_code != 429 and r.status_code < 500:
+            raise RuntimeError(f"Typhoon API ตอบ {r.status_code}: {r.text.replace(key, '***')[:200]}")
+        time.sleep(2**attempt)
+    raise RuntimeError("Typhoon API ไม่ว่าง (ลองครบแล้ว)")
+
+
 def engine_transcribe(model: str, wav: bytes, options: dict) -> dict:
     """POST one piece to the model's engine (contract: engines/common.py). Waits a little while an engine starts."""
+    if models.MODELS[model]["engine"] == "typhoon-api":
+        return typhoon_transcribe(wav)
     url = models.ENGINES[models.MODELS[model]["engine"]]
     for attempt in range(10):
         try:

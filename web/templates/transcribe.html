@@ -8,7 +8,7 @@
     <form id="upload">
       <div id="drop" class="border-border bg-card flex flex-col items-center gap-3 rounded-lg border border-dashed px-4 py-8">
         <p id="picked" class="text-muted-foreground max-w-full text-center break-words">ลากไฟล์มาวางที่นี่</p>
-        <input type="file" id="file" class="sr-only" accept="audio/*,video/*" tabindex="-1">
+        <input type="file" id="file" aria-label="เลือกไฟล์เสียง" class="sr-only" accept="audio/*,video/*" tabindex="-1">
         <div class="flex flex-wrap justify-center gap-2">
           <button type="button" class="btn" data-variant="outline" id="choose">{{ icon('upload') }} เลือกไฟล์</button>
           <button type="button" class="btn" data-variant="outline" id="record">{{ icon('mic') }} <span class="tabular-nums">อัดจากไมค์</span></button>

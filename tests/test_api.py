@@ -237,3 +237,42 @@ def test_correct_into_a_reference_score_and_compare(client):
     assert client.put(f"{base}/0", json={"text": "x"}, headers={"Origin": "http://evil.example"}).status_code == 403
     assert client.delete(base).status_code == 204 and client.get(base).json()["reference"] is None
     assert client.get(f"{base}/export").status_code == 404
+
+
+def test_typhoon_api_is_opt_in_and_never_leaks_the_key(client, monkeypatch):
+    import httpx
+    import jobs
+
+    monkeypatch.delenv("TYPHOON_API_KEY", raising=False)
+    row = next(m for m in client.get("/api/models").json() if m["id"] == "typhoon-api")
+    assert row["available"] is False and row["why"] == "ยังไม่ใส่ API key"
+    refused = client.post("/api/recordings", files={"file": ("a.wav", b"x", "audio/wav")}, data={"models": "typhoon-api"})
+    assert refused.status_code == 422
+
+    monkeypatch.setenv("TYPHOON_API_KEY", "sk-secret-123")
+    monkeypatch.setattr(jobs.time, "sleep", lambda s: None)
+    answers = [httpx.Response(429), httpx.Response(200, json={"text": "สวัสดี"})]
+    sent = {}
+
+    def post(url, **kw):
+        sent.update(url=url, **kw)
+        return answers.pop(0)
+
+    monkeypatch.setattr(jobs.httpx, "post", post)
+    assert jobs.typhoon_transcribe(b"wav")["text"] == "สวัสดี"
+    assert sent["url"].startswith("https://api.opentyphoon.ai/") and sent["data"] == {"model": "typhoon-asr-realtime"}
+    assert sent["headers"]["Authorization"] == "Bearer sk-secret-123"
+    for status in (401, 400):
+        answers[:] = [httpx.Response(status, text="bad key sk-secret-123")]
+        with pytest.raises(RuntimeError) as failed:
+            jobs.typhoon_transcribe(b"wav")
+        assert "secret" not in str(failed.value)
+
+
+def test_benchmark_page_with_and_without_results(client, monkeypatch, tmp_path):
+    import app
+
+    if (app.RESULTS / "thai_analysis.json").exists():
+        assert "คลิปที่ผิดมากที่สุด" in client.get("/benchmark").text
+    monkeypatch.setattr(app, "RESULTS", tmp_path)
+    assert "ยังไม่มีผล" in client.get("/benchmark").text

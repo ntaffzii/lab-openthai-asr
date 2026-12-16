@@ -86,7 +86,7 @@ stateDiagram-v2
 | GET | `/api/recordings/{id}/audio` | Opus, HTTP Range → 206 |
 | GET | `/api/recordings/{id}/waveform` | peak envelope ย่อแล้ว |
 | GET | `/api/transcripts/{id}/export` | `format=srt|vtt|txt|json`, `timestamps=bool` (เฉลย: `/api/recordings/{id}/reference/export`) |
-| GET | `/api/models` | โมเดลที่ใช้ได้ + สถานะ engine + x-realtime ที่วัดไว้ |
+| GET | `/api/models` | ทุกโมเดล + `available`, `why` (ใช้ไม่ได้เพราะอะไร) + x-realtime ที่วัดไว้ (Typhoon API = null) |
 | GET | `/api/results` · `/api/info` | ผล benchmark · เครื่อง/เวอร์ชัน/พื้นที่ดิสก์ |
 | GET | `/`, `/recordings`, `/recordings/{id}`, `/recordings/{id}/compare`, `/benchmark`, `/docs`, `/redoc` | หน้าเว็บ/เอกสาร |
 

@@ -1,0 +1,30 @@
+{
+ "run_date": "2026-12-16",
+ "source": "FLEURS th_th test clips concatenated into one 12 min file, OpenThai ONNX TDT fp32, other containers running",
+ "rows": [
+  {
+   "piece_s": 28,
+   "cer": 7.23,
+   "x_realtime": 75,
+   "ram_gb": null
+  },
+  {
+   "piece_s": 60,
+   "cer": 8.24,
+   "x_realtime": 83,
+   "ram_gb": null
+  },
+  {
+   "piece_s": 120,
+   "cer": 8.3,
+   "x_realtime": 60,
+   "ram_gb": null
+  },
+  {
+   "piece_s": 295,
+   "cer": 8.8,
+   "x_realtime": 28,
+   "ram_gb": 3.5
+  }
+ ]
+}

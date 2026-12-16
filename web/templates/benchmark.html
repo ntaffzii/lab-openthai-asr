@@ -12,7 +12,7 @@
 {% if not rows %}
 <div class="alert"><h2 data-title>ยังไม่มีผล</h2><section>รัน bench ก่อน แล้วรีเฟรชหน้านี้</section></div>
 {% else %}
-<div class="table-container mb-6"><table class="table">
+<div tabindex="0" class="table-container mb-6"><table class="table">
   <thead><tr><th>ชุดทดสอบ</th><th class="text-end">คลิป</th><th class="text-end">OpenThai CER</th><th class="text-end">Typhoon Edge CER</th><th class="text-end">ต่างกัน (95% CI)</th><th class="text-end">WER OpenThai / Typhoon</th></tr></thead>
   <tbody>
   {% for r in rows %}
@@ -29,6 +29,80 @@
   {{ chart('chart-chars', 'ผิดตามชนิดอักขระไทย', 'การันต์ผิดบ่อยที่สุด') }}
   {% if robust %}{{ chart('chart-robust', 'ทนเสียงรบกวน', 'FLEURS 300 คลิป') }}{% endif %}
 </div>
+
+<h2 class="mt-8 mb-1 text-lg font-semibold">ค่าที่เจ้าของโมเดลอ้าง เทียบกับที่วัดได้</h2>
+<p class="text-muted-foreground mb-2 text-sm">CER (%) · ค่าที่อ้างคิดด้วย scorer ของเจ้าของโมเดล จึงต่างจากของเราได้แม้ข้อความเหมือนกัน</p>
+<div tabindex="0" class="table-container"><table class="table">
+  <thead><tr><th>ชุดทดสอบ</th><th class="text-end">OpenThai อ้าง</th><th class="text-end">OpenThai วัดได้</th><th class="text-end">Typhoon อ้าง</th><th class="text-end">Typhoon วัดได้</th></tr></thead>
+  <tbody>
+  {% for c in claims %}
+    <tr><td>{{ c.label }}</td>{% for claimed, measured in c['values'] %}<td class="text-end tabular-nums">{{ '%.2f' % claimed if claimed else '–' }}</td><td class="text-end font-semibold tabular-nums">{{ '%.2f' % measured }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+
+<h2 class="mt-8 mb-1 text-lg font-semibold">รุ่นย่อยของโมเดล บน FLEURS</h2>
+<p class="text-muted-foreground mb-2 text-sm">ความเร็วเป็นเท่าของเวลาจริง วัดขณะเครื่องมีงานอื่นรันอยู่</p>
+<div tabindex="0" class="table-container"><table class="table">
+  <thead><tr><th>รุ่น</th><th class="text-end">CER (95% CI)</th><th class="text-end">WER</th><th class="text-end">ผิด</th><th class="text-end">หาย</th><th class="text-end">เกิน</th><th class="text-end">ความเร็ว</th></tr></thead>
+  <tbody>
+  {% for v in variants %}
+    <tr><td>{{ v.label }}</td>
+      <td class="text-end tabular-nums">{{ '%.2f' % v.cer }} <span class="text-muted-foreground">({{ '%.2f' % v.cer_ci95[0] }}–{{ '%.2f' % v.cer_ci95[1] }})</span></td>
+      <td class="text-end tabular-nums">{{ '%.1f' % v.wer }}</td><td class="text-end tabular-nums">{{ '{:,}'.format(v.substitutions) }}</td>
+      <td class="text-end tabular-nums">{{ '{:,}'.format(v.deletions) }}</td><td class="text-end tabular-nums">{{ '{:,}'.format(v.insertions) }}</td>
+      <td class="text-end tabular-nums">{{ '%.0f×' % v.speed if v.speed else '–' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+
+<h2 class="mt-8 mb-2 text-lg font-semibold">CER แยกตามประเภทคลิป</h2>
+<div class="grid gap-6 xl:grid-cols-3">
+  {% for d in categories %}
+  <div tabindex="0" class="table-container"><table class="table">
+    <caption class="sr-only">CER ตามประเภทคลิป ชุด{{ d.label }}</caption>
+    <thead><tr><th>{{ d.label }}</th><th class="text-end">คลิป</th><th class="text-end">OpenThai</th><th class="text-end">Typhoon</th></tr></thead>
+    <tbody>
+    {% for name, v in d.rows %}
+      <tr><td>{{ name }}</td><td class="text-muted-foreground text-end tabular-nums">{{ v[0].clips }}</td><td class="text-end tabular-nums">{{ '%.2f' % v[0].cer }}</td><td class="text-end tabular-nums">{{ '%.2f' % v[1].cer }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endfor %}
+</div>
+
+{% if pieces %}
+<h2 class="mt-8 mb-1 text-lg font-semibold">ไฟล์ยาว: ขนาดชิ้นที่ตัด</h2>
+<p class="text-muted-foreground mb-2 text-sm">OpenThai บนไฟล์ 12 นาที (คลิป FLEURS ต่อกัน) · เว็บนี้ใช้ชิ้น 28 วินาที</p>
+<div tabindex="0" class="table-container max-w-xl"><table class="table">
+  <thead><tr><th>ชิ้นยาวไม่เกิน</th><th class="text-end">CER</th><th class="text-end">ความเร็ว</th><th class="text-end">RAM ของ engine</th></tr></thead>
+  <tbody>
+  {% for p in pieces.rows %}
+    <tr><td>{{ p.piece_s }} วินาที</td><td class="text-end tabular-nums">{{ '%.2f' % p.cer }}</td><td class="text-end tabular-nums">{{ p.x_realtime }}×</td><td class="text-end tabular-nums">{{ '%.1f GB' % p.ram_gb if p.ram_gb else 'ไม่ได้จด' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+
+<h2 class="mt-8 mb-1 text-lg font-semibold">คลิปที่ผิดมากที่สุด</h2>
+<p class="text-muted-foreground mb-2 text-sm">ขีดเส้นตรงจุดที่ต่างจากเฉลย · ตัวเลขกับคำอ่านของตัวเลขนับว่าตรงกันตอนคิดคะแนน แม้จะถูกขีดเส้น</p>
+{% for w in worst %}
+<details class="border-b py-2">
+  <summary class="cursor-pointer text-sm font-medium">{{ w.dataset }} · {{ w.model }}</summary>
+  <ol class="mt-2 space-y-3 text-sm">
+    {% for c in w.clips %}
+    <li class="break-words">
+      <p class="text-muted-foreground text-xs">{{ c.id }} · CER {{ '%.0f' % c.cer }}%</p>
+      <p><span class="text-muted-foreground">เฉลย:</span> {% for text, tag in c.left %}<span{% if tag %} class="diff-{{ tag }}"{% endif %}>{{ text }}</span>{% endfor %}</p>
+      <p><span class="text-muted-foreground">ถอดได้:</span> {% for text, tag in c.right %}<span{% if tag %} class="diff-{{ tag }}"{% endif %}>{{ text }}</span>{% endfor %}</p>
+    </li>
+    {% endfor %}
+  </ol>
+</details>
+{% endfor %}
+
+<p class="text-muted-foreground mt-6 text-xs">{% if machine %}เครื่องที่วัด: {{ machine }}{% endif %}</p>
+{% if datasets %}{% for d in datasets.values() %}<p class="text-muted-foreground text-xs break-all">ชุดข้อมูล: {{ d }}</p>{% endfor %}{% endif %}
 {% endif %}
 <script type="application/json" id="chart-data">{{ charts|tojson }}</script>
 {% endblock %}

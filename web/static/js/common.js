@@ -75,7 +75,9 @@ window.lab = (() => {
       if (!box) continue;
       box.disabled = !m.available;
       if (!m.available) box.checked = false;
-      box.closest('li').querySelector('.off').hidden = m.available;
+      const off = box.closest('li').querySelector('.off');
+      off.hidden = m.available;
+      if (m.why) off.textContent = m.why;
     }
     return list;
   }

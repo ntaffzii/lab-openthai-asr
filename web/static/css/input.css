@@ -23,6 +23,7 @@
   --border: #d9d8d3;
   --input: #d9d8d3;
   --ring: #0e7490;
+  --destructive: #b91c1c; /* basecoat's red is 4.38:1 on this background */
   --playing: #ebf3f5;
   --model-openthai: #0072b2;
   --model-typhoon: #d55e00;
@@ -49,6 +50,7 @@
   --border: #34343a;
   --input: #34343a;
   --ring: #4cc3d9;
+  --destructive: #f87171;
   --playing: #212b2e;
   --model-openthai: #5cb3ee;
   --model-typhoon: #ff9a52;

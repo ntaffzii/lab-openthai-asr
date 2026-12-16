@@ -33,6 +33,16 @@ DATASETS = [("fleurs", "FLEURS (เสียงอ่าน)"), ("tvspeech", "TV
 CLASSES = [("consonant", "พยัญชนะ"), ("leading_vowel", "สระหน้า"), ("above_below_vowel", "สระบน/ล่าง"), ("following_vowel", "สระหลัง"),
            ("tone_mark", "วรรณยุกต์"), ("thanthakhat", "การันต์")]
 BENCH_MODELS = [("openthai", "OpenThai Edge", "--model-openthai"), ("typhoon_edge", "Typhoon ASR Edge", "--model-typhoon")]
+VARIANTS = [("openthai", "OpenThai · NeMo TDT", "openthai_edge_nemo_tdt_fleurs"),
+            ("openthai_onnx", "OpenThai · ONNX TDT (ตัวที่เว็บใช้)", "openthai_onnx_tdt_fp32_fleurs"),
+            ("openthai_int8", "OpenThai · ONNX TDT int8", "openthai_onnx_tdt_int8_fleurs"),
+            ("openthai_ctc", "OpenThai · ONNX CTC", "openthai_onnx_ctc_fp32_fleurs"),
+            ("typhoon_edge", "Typhoon ASR Edge · NeMo TDT", "typhoon_asr_edge_tdt_fleurs")]
+CATEGORIES = [("with_digits", "มีตัวเลข"), ("without_digits", "ไม่มีตัวเลข"), ("with_latin_words", "มีคำอังกฤษ"),
+              ("without_latin_words", "ไม่มีคำอังกฤษ"), ("shorter_than_5s", "สั้นกว่า 5 วินาที"), ("5_to_15s", "5–15 วินาที"),
+              ("longer_than_15s", "ยาวกว่า 15 วินาที"), ("slow_speech", "พูดช้า"), ("medium_speech", "พูดปานกลาง"),
+              ("fast_speech", "พูดเร็ว")]
+WORST = 8
 
 
 @asynccontextmanager
@@ -120,7 +130,30 @@ def benchmark_data() -> dict:
     if robust:
         charts.append(dict(id="chart-robust", labels=[r["label"] for r in robust["rows"]], unit="CER (%)",
                            series=[dict(label=m[1], color=m[2], values=[r[m[0]] for r in robust["rows"]]) for m in BENCH_MODELS]))
-    return dict(rows=rows, charts=charts, robust=robust)
+    return dict(rows=rows, charts=charts, robust=robust, **benchmark_details(analysis, speed, rows))
+
+
+def benchmark_details(analysis: dict, speed: dict, rows: list) -> dict:
+    """The tables under the charts; each one is empty when its result file is missing."""
+    reported = {"fleurs": (read("phase1_fleurs_th_test.json") or {}).get("reported_by_iapp", {}),
+                **(read("phase2_tvspeech_isan.json") or {}).get("reported_by_iapp", {})}
+    claims = [dict(label=r["label"], values=[(reported.get(r["key"], {}).get(m[0]), r["openthai" if i == 0 else "typhoon"]["cer"])
+                                             for i, m in enumerate(BENCH_MODELS)]) for r in rows]
+    fleurs = analysis.get("fleurs", {}).get("systems", {})
+    variants = [dict(label=label, speed=speed.get(run), **fleurs[key]) for key, label, run in VARIANTS if key in fleurs]
+    categories, worst = [], []
+    for key, label in DATASETS:
+        if key not in analysis:
+            continue
+        systems = [analysis[key]["systems"][m[0]] for m in BENCH_MODELS]
+        groups = [(name, [s["categories"].get(k) for s in systems]) for k, name in CATEGORIES]
+        categories.append(dict(label=label, rows=[(name, v) for name, v in groups if all(v) and v[0]["clips"]]))
+        for model, system in zip(BENCH_MODELS, systems):
+            clips = [dict(id=c["id"], cer=c["cer"], **review.line_up([c["ref"]], c["hyp"])["rows"][0]) for c in system["worst"][:WORST]]
+            worst.append(dict(dataset=label, model=model[1], clips=clips))
+    meta = read("phase2_tvspeech_isan.json") or {}
+    return dict(claims=claims, variants=variants, categories=categories, worst=worst, pieces=read("piece_length.json"),
+                machine=meta.get("machine"), datasets=meta.get("datasets"))
 
 
 def page(request: Request, name: str, **context):
@@ -164,6 +197,8 @@ def chosen(names: list[str]) -> list[str]:
     unknown = [n for n in out if n not in models.MODELS]
     if unknown or not out:
         raise HTTPException(422, f"ไม่รู้จักโมเดล: {', '.join(unknown)}" if unknown else "เลือกโมเดลอย่างน้อยหนึ่งตัว")
+    if "typhoon-api" in out and not models.typhoon_key():
+        raise HTTPException(422, "Typhoon API ต้องใส่ TYPHOON_API_KEY ใน .env ก่อน")
     return out
 
 
@@ -257,14 +292,16 @@ async def events(once: bool = False):
 
 @app.get("/api/models")
 def list_models():
-    """Every model with whether its engine answers right now."""
-    up = {}
+    """Every model with whether it can run right now, and why not."""
+    up = {"typhoon-api": bool(models.typhoon_key())}
     for name, url in models.ENGINES.items():
         try:
             up[name] = httpx.get(f"{url}/health", timeout=1.5).status_code == 200
         except httpx.HTTPError:
             up[name] = False
-    return [dict(id=k, label=m["label"], speed=m["speed"], available=up[m["engine"]]) for k, m in models.MODELS.items()]
+    return [dict(id=k, label=m["label"], speed=m["speed"], available=up[m["engine"]],
+                 why=None if up[m["engine"]] else "ยังไม่ใส่ API key" if m["engine"] == "typhoon-api" else "engine ยังไม่เปิด")
+            for k, m in models.MODELS.items()]
 
 
 @app.get("/api/info")

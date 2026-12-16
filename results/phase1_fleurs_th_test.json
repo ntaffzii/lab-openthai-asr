@@ -4,6 +4,9 @@
  "n_clips": 1021,
  "scorer": "bench/score.py leaderboard-spoken-pooled (our reconstruction; NOT iApp's board_score.py)",
  "machine": "Ryzen 7 5700X, 16 threads available, Docker Desktop 29 WSL2 (16 GB RAM), engines use 8 threads, one clip at a time over HTTP",
+ "reported_by_iapp": {
+  "openthai": 7.21
+ },
  "caveat": "iApp reports FLEURS 7.21 with its own scorer; our scorer gives 7.69 on the same published hypotheses, so absolute CER differs; compare only rows of this file with each other",
  "revisions": {
   "openthai": "3791e157165e9f72d1c7010858de5228203be860",
