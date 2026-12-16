@@ -1,0 +1,16 @@
+{# model checkboxes: used by the upload form and the "transcribe more" dialog #}
+<ul class="divide-y text-sm">
+  {% for id, m in MODELS.items() %}
+  <li class="flex flex-wrap items-center gap-2 py-2">
+    <label class="flex min-w-0 flex-1 items-center gap-2">
+      <input type="checkbox" class="input" name="models" value="{{ id }}" {% if preset and loop.first %}checked{% endif %}>
+      {% if m.color %}<span class="inline-block size-2.5 rounded-xs" style="background: var({{ m.color }})"></span>{% endif %}
+      <span class="min-w-0">{{ m.label }}</span>
+      {% if m.tag %}<span class="badge" data-variant="outline">{{ m.tag }}</span>{% endif %}
+    </label>
+    <span class="off text-destructive text-xs" hidden>engine ยังไม่เปิด</span>
+    {% if eta %}<span class="eta text-muted-foreground text-xs" data-model="{{ id }}"></span>
+    {% else %}<span class="had text-muted-foreground text-xs" hidden>ถอดแล้ว</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>

@@ -1,5 +1,6 @@
-"""Web app: upload -> background job -> transcript with timestamps -> read and export. Benchmark page reads results/*.json."""
+"""Web app: upload -> background jobs (one per chosen model) -> transcripts with timestamps -> read, compare by tab, export."""
 
+import asyncio
 import json
 import logging
 import os
@@ -9,8 +10,9 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import quote, urlsplit
 
+import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
@@ -18,6 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import audio
 import jobs
+import models
 import store
 
 BASE = Path(__file__).parent
@@ -26,7 +29,7 @@ MAX_BYTES = int(2.5 * 1024**3)
 DATASETS = [("fleurs", "FLEURS (เสียงอ่าน)"), ("tvspeech", "TVSpeech (รายการทีวี)"), ("isan", "อีสาน")]
 CLASSES = [("consonant", "พยัญชนะ"), ("leading_vowel", "สระหน้า"), ("above_below_vowel", "สระบน/ล่าง"), ("following_vowel", "สระหลัง"),
            ("tone_mark", "วรรณยุกต์"), ("thanthakhat", "การันต์")]
-MODELS = [("openthai", "OpenThai Edge", "--model-openthai"), ("typhoon_edge", "Typhoon ASR Edge", "--model-typhoon")]
+BENCH_MODELS = [("openthai", "OpenThai Edge", "--model-openthai"), ("typhoon_edge", "Typhoon ASR Edge", "--model-typhoon")]
 
 
 @asynccontextmanager
@@ -52,7 +55,7 @@ def asset(path: str) -> str:
     return f"/static/{path}?v={int((BASE / 'static' / path).stat().st_mtime)}"
 
 
-templates.env.globals.update(icon=icon, asset=asset)
+templates.env.globals.update(icon=icon, asset=asset, MODELS=models.MODELS)
 
 
 @app.middleware("http")
@@ -101,7 +104,7 @@ def benchmark_data() -> dict:
         labels = [r["label"] for r in rows]
 
         def series(pick):
-            return [dict(label=m[1], color=m[2], values=[pick(r, i) for r in rows]) for i, m in enumerate(MODELS)]
+            return [dict(label=m[1], color=m[2], values=[pick(r, i) for r in rows]) for i, m in enumerate(BENCH_MODELS)]
 
         charts.append(dict(id="chart-cer", labels=labels, unit="CER (%)",
                            series=series(lambda r, i: r["openthai" if i == 0 else "typhoon"]["cer"])))
@@ -109,11 +112,11 @@ def benchmark_data() -> dict:
         fleurs = analysis["fleurs"]["systems"]
         charts.append(dict(id="chart-chars", labels=[c[1] for c in CLASSES], unit="อัตราผิด (%) บน FLEURS",
                            series=[dict(label=m[1], color=m[2], values=[fleurs[m[0]]["char_classes"][c[0]]["error_rate"] for c in CLASSES])
-                                   for m in MODELS]))
+                                   for m in BENCH_MODELS]))
     robust = read("robustness.json")
     if robust:
         charts.append(dict(id="chart-robust", labels=[r["label"] for r in robust["rows"]], unit="CER (%)",
-                           series=[dict(label=m[1], color=m[2], values=[r[m[0]] for r in robust["rows"]]) for m in MODELS]))
+                           series=[dict(label=m[1], color=m[2], values=[r[m[0]] for r in robust["rows"]]) for m in BENCH_MODELS]))
     return dict(rows=rows, charts=charts, robust=robust)
 
 
@@ -124,6 +127,11 @@ def page(request: Request, name: str, **context):
 @app.get("/", response_class=HTMLResponse)
 def transcribe_page(request: Request):
     return page(request, "transcribe")
+
+
+@app.get("/recordings", response_class=HTMLResponse)
+def history_page(request: Request):
+    return page(request, "history")
 
 
 @app.get("/recordings/{rid}", response_class=HTMLResponse)
@@ -139,14 +147,30 @@ def benchmark_page(request: Request):
     return page(request, "benchmark", **benchmark_data())
 
 
+def chosen(names: list[str]) -> list[str]:
+    """The requested models, without repeats; 422 for an unknown one."""
+    out = list(dict.fromkeys(names))
+    unknown = [n for n in out if n not in models.MODELS]
+    if unknown or not out:
+        raise HTTPException(422, f"ไม่รู้จักโมเดล: {', '.join(unknown)}" if unknown else "เลือกโมเดลอย่างน้อยหนึ่งตัว")
+    return out
+
+
+def queue(rid: str, names: list[str], head: str, int8: bool) -> list[str]:
+    ids = [store.add_job(rid, n, models.options(n, head, int8)) for n in names]
+    jobs.wake.set()
+    return ids
+
+
 @app.post("/api/recordings", status_code=202)
 def create_recording(
     file: UploadFile = File(...),
     title: str = Form(""),
-    model: Literal["openthai-edge"] = Form("openthai-edge"),
+    model: list[str] = Form(["openthai-edge"], alias="models"),
     head: Literal["tdt", "ctc"] = Form("tdt"),
     int8: bool = Form(False),
 ):
+    names = chosen(model)
     rid = store.new_id()  # the client's file name is only a label, never a path
     upload = store.DATA / "tmp" / f"{rid}.upload"
     try:
@@ -164,21 +188,77 @@ def create_recording(
         store.wav_path(rid).write_bytes(audio.wav_bytes(x))
         name = (file.filename or "audio")[:200]
         note = f"ข้ามข้อมูลในไฟล์ที่อ่านไม่ได้ {skipped} ช่วง" if skipped else None
-        jid = store.add_recording(rid, title.strip()[:200] or name, name, len(x) / audio.SR, audio.peaks(x), model,
-                                  {"head": head, "int8": int8}, note)
+        store.add_recording(rid, title.strip()[:200] or name, name, len(x) / audio.SR, audio.peaks(x), note)
     except Exception:
         store.audio_path(rid).unlink(missing_ok=True)
         store.wav_path(rid).unlink(missing_ok=True)
         raise
     finally:
         upload.unlink(missing_ok=True)
-    jobs.wake.set()
-    return {"recording_id": rid, "job_ids": [jid]}
+    return {"recording_id": rid, "job_ids": queue(rid, names, head, int8)}
+
+
+@app.post("/api/recordings/{rid}/jobs", status_code=202)
+def add_jobs(rid: str, model: list[str] = Form(..., alias="models"), head: Literal["tdt", "ctc"] = Form("tdt"), int8: bool = Form(False)):
+    """Transcribe a stored recording with more models, without uploading again (decoded from the stored Opus copy)."""
+    names = chosen(model)
+    if not store.recording(rid):
+        raise HTTPException(404, "ไม่พบรายการนี้")
+    return {"recording_id": rid, "job_ids": queue(rid, names, head, int8)}
 
 
 @app.get("/api/recordings")
-def list_recordings(limit: int = 50):
-    return store.recordings(min(max(limit, 1), 200))
+def list_recordings(limit: int = 50, q: str = ""):
+    return store.recordings(min(max(limit, 1), 200), q.strip()[:100])
+
+
+@app.delete("/api/jobs/{jid}", status_code=204)
+def cancel_job(jid: str):
+    job = store.job(jid)
+    if not job:
+        raise HTTPException(404, "ไม่พบงานนี้")
+    if not store.cancel_job(jid):
+        raise HTTPException(409, "งานนี้จบไปแล้ว")
+    jobs.release(job["recording_id"])
+    return Response(status_code=204)
+
+
+@app.get("/api/events")
+async def events(once: bool = False):
+    """Server-sent events: the recording list (with job progress) whenever it changes. once=true sends one and closes."""
+
+    async def stream():
+        last, idle = None, 0
+        while True:
+            data = json.dumps(await asyncio.to_thread(store.recordings, 200), ensure_ascii=False)
+            if data != last:
+                last, idle = data, 0
+                yield f"data: {data}\n\n"
+            elif (idle := idle + 1) >= 15:  # keep the connection alive
+                idle = 0
+                yield ": ping\n\n"
+            if once:
+                return
+            await asyncio.sleep(1)
+
+    return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/models")
+def list_models():
+    """Every model with whether its engine answers right now."""
+    up = {}
+    for name, url in models.ENGINES.items():
+        try:
+            up[name] = httpx.get(f"{url}/health", timeout=1.5).status_code == 200
+        except httpx.HTTPError:
+            up[name] = False
+    return [dict(id=k, label=m["label"], speed=m["speed"], available=up[m["engine"]]) for k, m in models.MODELS.items()]
+
+
+@app.get("/api/info")
+def info():
+    return {"disk_bytes": store.disk_bytes()}
 
 
 @app.get("/api/recordings/{rid}")

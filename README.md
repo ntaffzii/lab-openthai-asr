@@ -2,7 +2,7 @@
 
 Lab ส่วนตัวสำหรับทดสอบโมเดลถอดเสียงภาษาไทย `iapp/OpenThai2.1-ASR-Edge-20261205` — ใช้งานได้จริงไหม แม่นแค่ไหน รับไฟล์ยาวได้เท่าไร เร็วแค่ไหน และเก่ง/อ่อนภาษาไทยด้านไหนเมื่อเทียบกับตระกูล Typhoon (ASR Edge, Whisper Turbo / Large-v3 / Isan, Typhoon API) พร้อมเว็บสำหรับถอดไฟล์เสียงจริง ดู timestamp อ่าน เทียบโมเดล แก้ข้อความ และเก็บประวัติ
 
-> สถานะ: **ใช้งานได้บางส่วน** — ถอดเสียงด้วย OpenThai พร้อม timestamp, อ่าน, ส่งออก และหน้า Benchmark ใช้ได้แล้ว ส่วนหลายโมเดลในเว็บ, ประวัติ, แก้ข้อความ และเทียบ ยังไม่ทำ (ดู PLAN.md) ผลทดสอบอยู่ใน [REPORT.md](./REPORT.md)
+> สถานะ: **ใช้งานได้บางส่วน** — ถอดเสียงด้วย OpenThai พร้อม timestamp, อ่าน, ส่งออก และหน้า Benchmark ใช้ได้แล้ว เลือกหลายโมเดล, อัดไมค์ และประวัติใช้ได้แล้ว ส่วนแก้ข้อความ (เฉลย) และหน้าเทียบ ยังไม่ทำ (ดู PLAN.md) ผลทดสอบอยู่ใน [REPORT.md](./REPORT.md)
 
 ## Overview
 
@@ -16,6 +16,7 @@ Lab ส่วนตัวสำหรับทดสอบโมเดลถอ�
 ```powershell
 copy .env.example .env          # ใส่ TYPHOON_API_KEY ถ้าจะใช้ Typhoon API (ไม่บังคับ)
 docker compose up --build -d web      # เว็บ + engine-onnx (โมเดลต้องถูกดาวน์โหลดเข้า volume hf-cache แล้ว)
+docker compose up -d engine-nemo engine-whisper   # ถ้าจะใช้ Typhoon (Whisper ต้องแปลงเป็น int8 ก่อน: engines/whisper/convert.py)
 start http://127.0.0.1:8100
 ```
 

@@ -3,7 +3,12 @@
 {% block content %}
 <div class="mx-auto max-w-[42em] pb-44" id="viewer" data-rid="{{ rid }}">
   <h1 class="text-2xl font-semibold break-words">{{ title }}</h1>
-  <p id="meta" class="text-muted-foreground mb-4 text-sm" aria-live="polite">กำลังโหลด</p>
+  <p id="meta" class="text-muted-foreground mb-3 text-sm" aria-live="polite">กำลังโหลด</p>
+  <div class="mb-2 flex flex-wrap items-center gap-2">
+    <div id="tracks" class="flex flex-wrap gap-2" role="group" aria-label="ข้อความจากโมเดล"></div>
+    <button type="button" class="btn" data-variant="ghost" data-size="sm" id="add">ถอดด้วยโมเดลอื่น</button>
+  </div>
+  <div id="pending" class="mb-3" aria-live="polite"></div>
   <div class="mb-3 flex flex-wrap items-center gap-2">
     <label class="min-w-0 flex-1"><span class="sr-only">ค้นหาในข้อความ</span><input type="search" id="search" class="input w-full" placeholder="ค้นหาในข้อความ (Enter ไปจุดถัดไป)"></label>
     <span id="found" class="text-muted-foreground text-sm" aria-live="polite"></span>
@@ -38,4 +43,4 @@
   <audio id="audio" preload="metadata" src="/api/recordings/{{ rid }}/audio"></audio>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{{ asset('js/viewer.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ asset('js/common.js') }}"></script><script src="{{ asset('js/viewer.js') }}"></script>{% endblock %}

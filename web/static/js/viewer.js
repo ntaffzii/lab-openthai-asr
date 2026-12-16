@@ -1,17 +1,11 @@
 // Transcript reader: playback highlighting, click-to-seek, follow mode, search, export links.
 (() => {
+  const { el, clock, label, active, jobLine, subscribe, transcribeMore } = window.lab;
   const $ = (s) => document.querySelector(s);
   const rid = $('#viewer').dataset.rid;
   const audio = $('#audio'), seek = $('#seek'), wave = $('#wave'), list = $('#segments'), follow = $('#follow'), back = $('#back');
-  let rec = null, segs = [], cuts = [], cur = -1, word = null, matches = [], matchAt = -1;
+  let rec = null, segs = [], cuts = [], cur = -1, word = null, matches = [], matchAt = -1, shown = null, jobsSeen = '';
 
-  const el = (tag, cls, text) => {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
-    return n;
-  };
-  const clock = (s) => new Date(Math.max(0, Math.floor(s)) * 1000).toISOString().slice(11, 19);
   const duration = () => (Number.isFinite(audio.duration) ? audio.duration : rec ? rec.duration_s : 0);
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -42,29 +36,59 @@
     }));
     segs = t.segments;
     cuts = t.cuts;
+    cur = -1;
+    word = null;
     document.querySelectorAll('.export').forEach((a) => {
       a.href = `/api/transcripts/${t.id}/export?format=${a.dataset.format}`;
       a.removeAttribute('aria-disabled');
     });
   }
 
+  const signature = (jobs) => JSON.stringify(jobs.map((j) => [j.id, j.status, j.pieces_done]));
+  function pressed() {
+    document.querySelectorAll('#tracks button').forEach((btn) => {
+      const on = btn.dataset.id === shown;
+      btn.setAttribute('aria-pressed', String(on));
+      btn.dataset.variant = on ? 'primary' : 'outline';
+    });
+  }
+  function open(t) {
+    shown = t.id;
+    render(t);
+    $('#meta').textContent = `${clock(rec.duration_s)} · ${label(t.model)}${t.options.head === 'ctc' ? ' CTC' : ''}${t.options.int8 ? ' int8' : ''} · ถอดใช้ ${t.elapsed_total_s.toFixed(1)} วินาที`
+      + (t.segments.length ? '' : ' · โมเดลไม่ได้ยินคำพูดในไฟล์นี้') + (rec.note ? ` · ${rec.note}` : '');
+    pressed();
+    $('#search').oninput();
+    update();
+  }
+
+  // one button per transcript (the track being read), and the jobs that have not produced one
+  function tracks() {
+    const count = {};
+    $('#tracks').replaceChildren(...rec.transcripts.map((t) => {
+      count[t.model] = (count[t.model] || 0) + 1;
+      const btn = el('button', 'btn', count[t.model] > 1 ? `${label(t.model)} (${count[t.model]})` : label(t.model));
+      btn.type = 'button';
+      btn.dataset.size = 'sm';
+      btn.dataset.id = t.id;
+      btn.onclick = () => open(t);
+      return btn;
+    }));
+    pressed();
+    $('#pending').replaceChildren(...rec.jobs.filter((j) => j.status !== 'done').map(jobLine));
+  }
+
   async function load() {
     const res = await fetch(`/api/recordings/${rid}`);
     if (!res.ok) { $('#meta').textContent = 'ไม่พบรายการนี้'; return; }
+    const first = !rec;
     rec = await res.json();
-    const t = rec.transcripts[rec.transcripts.length - 1];
-    const job = rec.jobs[rec.jobs.length - 1];
-    drawWave();
-    if (!t) {
-      $('#meta').textContent = job.status === 'error' ? `ถอดไม่สำเร็จ: ${job.error}`
-        : job.status === 'queued' ? 'อยู่ในคิว' : `กำลังถอด ${job.pieces_done} จาก ${job.pieces_total || '?'} ชิ้น`;
-      if (job.status !== 'error') setTimeout(load, 1500);
-      return;
-    }
-    render(t);
-    $('#meta').textContent = `${clock(rec.duration_s)} · ${t.options.head.toUpperCase()}${t.options.int8 ? ' int8' : ''} · ถอดใช้ ${t.elapsed_total_s.toFixed(1)} วินาที`
-      + (t.segments.length ? '' : ' · โมเดลไม่ได้ยินคำพูดในไฟล์นี้') + (rec.note ? ` · ${rec.note}` : '');
-    update();
+    jobsSeen = signature(rec.jobs);
+    if (first) drawWave();
+    const t = rec.transcripts.find((x) => x.id === shown) || rec.transcripts[0];
+    if (t && t.id !== shown) { shown = t.id; tracks(); open(t); return; }
+    tracks();
+    if (!t) $('#meta').textContent = rec.jobs.some(active) ? 'กำลังถอดเสียง' : 'ยังไม่มีข้อความจากโมเดลใด';
   }
 
   // ---- highlighting ----
@@ -191,5 +215,9 @@
   sizes.forEach((b) => { b.onclick = () => setSize(b.dataset.px); });
   setSize(localStorage.getItem('reading-size') || '18');
 
-  load();
+  $('#add').onclick = () => transcribeMore(rid, rec.title, rec.transcripts.map((t) => t.model));
+  load().then(() => subscribe((rows) => {
+    const mine = rows.find((r) => r.id === rid);
+    if (mine && signature(mine.jobs) !== jobsSeen) load();
+  }));
 })();

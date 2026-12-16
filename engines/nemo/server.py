@@ -52,20 +52,18 @@ def _load(mid: str):
         raise
 
 
-def _words(hyp) -> list:
-    """[[word, start_s, end_s, None], ...] from NeMo's word timestamps; [] when the hypothesis has none."""
+def _tokens(hyp) -> list:
+    """[[piece, start_s, end_s, None], ...] from NeMo's "char" timestamps, which are sub-word pieces for this BPE model.
+    NeMo's "word" timestamps split on whitespace, which in Thai gives whole phrases, so they are not used."""
     ts = getattr(hyp, "timestamp", None)
-    if not isinstance(ts, dict) or not ts.get("word"):
+    if not isinstance(ts, dict) or not ts.get("char"):
         return []
     out = []
-    for w in ts["word"]:
-        s = w.get("start", None)
-        e = w.get("end", None)
-        if s is None:
-            s = w["start_offset"] * FRAME_S
-        if e is None:
-            e = w["end_offset"] * FRAME_S
-        out.append([w["word"], round(float(s), 3), round(float(e), 3), None])
+    for c in ts["char"]:
+        piece = "".join(c["char"]) if isinstance(c["char"], list) else c["char"]
+        s = c["start"] if c.get("start") is not None else c["start_offset"] * FRAME_S
+        e = c["end"] if c.get("end") is not None else c["end_offset"] * FRAME_S
+        out.append([piece, round(float(s), 3), round(float(e), 3), None])
     return out
 
 
@@ -112,7 +110,7 @@ def transcribe(
         dt = time.perf_counter() - t0
     out = out[0] if isinstance(out, tuple) else out
     hyp = out[0]
-    words = _words(hyp) if want_ts else []
-    if want_ts and not words and not notes:
-        notes.append("model returned no word timestamps")
-    return dict(model=model, text=hyp.text if hasattr(hyp, "text") else str(hyp), words=words, model_seconds=round(dt, 4), notes=notes)
+    tokens = _tokens(hyp) if want_ts else []
+    if want_ts and not tokens and not notes:
+        notes.append("model returned no timestamps")
+    return dict(model=model, text=hyp.text if hasattr(hyp, "text") else str(hyp), words=[], tokens=tokens, model_seconds=round(dt, 4), notes=notes)

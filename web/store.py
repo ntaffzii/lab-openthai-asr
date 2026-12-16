@@ -74,19 +74,40 @@ def wav_path(rid: str) -> Path:
 
 
 def add_recording(
-    rid: str, title: str, source_name: str, duration_s: float, peaks: list, model: str, options: dict, note: str | None = None
-) -> str:
-    jid = new_id()
+    rid: str, title: str, source_name: str, duration_s: float, peaks: list, note: str | None = None
+):
     with db() as con:
         con.execute(
             "INSERT INTO recordings(id, title, source_name, duration_s, peaks_json, created_at, note) VALUES (?,?,?,?,?,?,?)",
             (rid, title, source_name, duration_s, json.dumps(peaks), now(), note),
         )
+
+
+def add_job(rid: str, model: str, options: dict) -> str:
+    jid = new_id()
+    with db() as con:
         con.execute(
             "INSERT INTO jobs(id, recording_id, model, options_json, status, created_at, updated_at) VALUES (?,?,?,?,'queued',?,?)",
             (jid, rid, model, json.dumps(options), now(), now()),
         )
     return jid
+
+
+def pending_jobs(rid: str) -> int:
+    with db() as con:
+        return con.execute("SELECT COUNT(*) FROM jobs WHERE recording_id=? AND status IN ('queued','running')", (rid,)).fetchone()[0]
+
+
+def cancel_job(jid: str) -> bool:
+    with db() as con:
+        sql = "UPDATE jobs SET status='cancelled', updated_at=? WHERE id=? AND status IN ('queued','running')"
+        return con.execute(sql, (now(), jid)).rowcount > 0
+
+
+def fail_job(jid: str, error: str):
+    """Only a running job can fail: a cancelled one stays cancelled."""
+    with db() as con:
+        con.execute("UPDATE jobs SET status='error', error=?, updated_at=? WHERE id=? AND status='running'", (error, now(), jid))
 
 
 def next_job() -> dict | None:
@@ -116,10 +137,13 @@ def job(jid: str) -> dict | None:
     return out
 
 
-def save_transcript(job_row: dict, cuts: list, sentences: list, model_s: float, total_s: float) -> str:
-    """Transcript, segments and job status in one transaction: a failure leaves no partial rows."""
+def save_transcript(job_row: dict, cuts: list, sentences: list, model_s: float, total_s: float) -> str | None:
+    """Transcript, segments and job status in one transaction. None if the job was cancelled or deleted meanwhile."""
     tid = new_id()
     with db() as con:
+        sql = "UPDATE jobs SET status='done', transcript_id=?, updated_at=? WHERE id=? AND status='running'"
+        if con.execute(sql, (tid, now(), job_row["id"])).rowcount == 0:
+            return None
         con.execute(
             "INSERT INTO transcripts VALUES (?,?,?,?,?,?,?,?)",
             (tid, job_row["recording_id"], job_row["model"], job_row["options_json"], json.dumps(cuts), model_s, total_s, now()),
@@ -128,21 +152,32 @@ def save_transcript(job_row: dict, cuts: list, sentences: list, model_s: float, 
             "INSERT INTO segments VALUES (?,?,?,?,?,?)",
             [(tid, i, s["start"], s["end"], s["text"], json.dumps(s["words"], ensure_ascii=False)) for i, s in enumerate(sentences)],
         )
-        con.execute(
-            "UPDATE jobs SET status='done', transcript_id=?, updated_at=? WHERE id=?", (tid, now(), job_row["id"])
-        )
     return tid
 
 
-def recordings(limit: int = 50) -> list:
+def recordings(limit: int = 50, q: str = "") -> list:
+    """Newest first. q matches the title or any transcript text (LIKE: SQLite's full-text search cannot split Thai)."""
+    where, args = "", []
+    if q:
+        like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        where = (
+            "WHERE title LIKE ? ESCAPE '\\' OR id IN (SELECT t.recording_id FROM transcripts t "
+            "JOIN segments s ON s.transcript_id = t.id WHERE s.text LIKE ? ESCAPE '\\') "
+        )
+        args = [like, like]
     with db() as con:
         rows = [dict(r) for r in con.execute(
-            "SELECT id, title, duration_s, created_at, note FROM recordings ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,))]
+            f"SELECT id, title, duration_s, created_at, note FROM recordings {where}ORDER BY created_at DESC, rowid DESC LIMIT ?",
+            (*args, limit))]
         for r in rows:
             r["jobs"] = [dict(j) for j in con.execute(
                 "SELECT id, model, status, pieces_done, pieces_total, error, transcript_id FROM jobs "
                 "WHERE recording_id=? ORDER BY created_at, rowid", (r["id"],))]
     return rows
+
+
+def disk_bytes() -> int:
+    return sum(f.stat().st_size for f in DATA.rglob("*") if f.is_file())
 
 
 def recording(rid: str) -> dict | None:

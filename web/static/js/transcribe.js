@@ -1,56 +1,106 @@
-// Upload with progress, then poll the job list while anything is queued or running. All text goes in via textContent.
+// Choose or record audio, pick models, upload with progress; recent jobs update live.
 (() => {
+  const { clock, subscribe, markAvailable, fill } = window.lab;
   const $ = (s) => document.querySelector(s);
-  const input = $('#file'), start = $('#start'), error = $('#error'), list = $('#jobs'), dialog = $('#confirm');
+  const form = $('#upload'), input = $('#file'), start = $('#start'), error = $('#error'), list = $('#jobs'), record = $('#record');
   const MAX_SECONDS = 7200, MAX_BYTES = 2.5 * 1024 ** 3;
-  let file = null, timer = null, busy = false;
+  let file = null, seconds = null, busy = false, speeds = {};
 
-  const el = (tag, cls, text) => {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
-    return n;
-  };
-  const clock = (s) => new Date(Math.round(s) * 1000).toISOString().slice(11, 19);
+  const ready = () => { start.disabled = !file || busy || !form.querySelector('input[name=models]:checked'); };
+  function reject(message) { error.textContent = message; file = null; ready(); }
 
-  function pick(f) {
+  function estimate() {
+    form.querySelectorAll('.eta').forEach((cell) => {
+      const speed = speeds[cell.dataset.model];
+      if (!speed) return;
+      if (!seconds) { cell.textContent = `ราว ${speed} เท่าของเวลาจริง`; return; }
+      const min = Math.ceil(seconds / speed / 60);
+      cell.textContent = seconds / speed < 60 ? 'ไม่ถึง 1 นาที' : min < 60 ? `ราว ${min} นาที` : `ราว ${Math.floor(min / 60)} ชม. ${min % 60} นาที`;
+    });
+  }
+
+  function pick(f, knownSeconds = null) {
     file = f || null;
+    seconds = knownSeconds;
     error.textContent = '';
-    start.disabled = !file || busy;
-    $('#picked').textContent = file ? `${file.name} (${(file.size / 1048576).toFixed(1)} MB)` : 'ลากไฟล์มาวางที่นี่';
+    const name = () => `${file.name} (${(file.size / 1048576).toFixed(1)} MB)`;
+    $('#picked').textContent = file ? name() : 'ลากไฟล์มาวางที่นี่';
+    estimate();
+    ready();
     if (!file) return;
     if (file.size > MAX_BYTES) return reject('ไฟล์ใหญ่เกิน 2.5 GB');
-    // early warning only: the server checks the real length again
+    const show = () => {
+      $('#picked').textContent = `${name()} · ${clock(seconds)}`;
+      estimate();
+      if (seconds > MAX_SECONDS) reject('เสียงยาวเกิน 2 ชั่วโมง');
+    };
+    if (seconds !== null) return show();
+    // early warning and time estimate only: the server checks the real length again
     const probe = new Audio(), url = URL.createObjectURL(file);
     probe.preload = 'metadata';
     probe.onloadedmetadata = () => {
-      if (file !== f) return;
-      if (Number.isFinite(probe.duration)) {
-        $('#picked').textContent += ` · ${clock(probe.duration)}`;
-        if (probe.duration > MAX_SECONDS) reject('เสียงยาวเกิน 2 ชั่วโมง');
-      }
+      if (file === f && Number.isFinite(probe.duration)) { seconds = probe.duration; show(); }
       URL.revokeObjectURL(url);
     };
     probe.onerror = () => URL.revokeObjectURL(url);
     probe.src = url;
   }
-  function reject(message) { error.textContent = message; start.disabled = true; }
 
   $('#choose').onclick = () => input.click();
   input.onchange = () => pick(input.files[0]);
+  form.addEventListener('change', (e) => { if (e.target.name === 'models') ready(); });
   const drop = $('#drop');
   ['dragenter', 'dragover'].forEach((t) => addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('border-primary'); }));
   ['dragleave', 'drop'].forEach((t) => addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('border-primary'); }));
   addEventListener('drop', (e) => { if (e.dataTransfer.files[0]) pick(e.dataTransfer.files[0]); });
 
-  $('#upload').onsubmit = (e) => {
+  // ---- microphone ----
+  let recorder = null, timer = null;
+  const recordText = (t) => { record.querySelector('span').textContent = t; };
+  async function toggleRecording() {
+    if (recorder) { recorder.stop(); return; }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      error.textContent = e.name === 'NotAllowedError' ? 'ไม่ได้รับอนุญาตให้ใช้ไมค์' : 'ใช้ไมค์ไม่ได้ (ไม่พบไมค์ หรือไม่ได้เปิดผ่าน localhost)';
+      return;
+    }
+    const chunks = [], began = Date.now();
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (e) => chunks.push(e.data);
+    recorder.onstop = () => {
+      clearInterval(timer);
+      stream.getTracks().forEach((t) => t.stop());
+      const type = recorder.mimeType || 'audio/webm';
+      const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+      const stamp = new Date().toLocaleString('sv-SE').slice(0, 16).replace(/[-: ]/g, '');
+      recorder = null;
+      recordText('อัดจากไมค์');
+      record.dataset.variant = 'outline';
+      pick(new File(chunks, `บันทึกเสียง-${stamp}.${ext}`, { type }), (Date.now() - began) / 1000);
+    };
+    error.textContent = '';
+    recorder.start(1000);
+    record.dataset.variant = 'destructive';
+    recordText('หยุดอัด 00:00:00');
+    timer = setInterval(() => {
+      const s = (Date.now() - began) / 1000;
+      recordText(`หยุดอัด ${clock(s)}`);
+      if (s >= MAX_SECONDS) recorder?.stop();
+    }, 500);
+  }
+  record.onclick = toggleRecording;
+
+  // ---- upload ----
+  form.onsubmit = (e) => {
     e.preventDefault();
     if (!file || busy) return;
     busy = true;
-    start.disabled = true;
     error.textContent = '';
-    const body = new FormData(e.target);
+    const body = new FormData(form);
     body.append('file', file, file.name);
+    ready();
     const box = $('#uploading'), bar = box.querySelector('[role=progressbar]'), note = box.querySelector('p');
     const set = (pct, text) => { bar.setAttribute('aria-valuenow', pct); bar.firstElementChild.style.width = `${pct}%`; note.textContent = text; };
     box.hidden = false;
@@ -62,74 +112,25 @@
       const pct = Math.round((p.loaded / p.total) * 100);
       set(pct, pct < 100 ? `กำลังอัปโหลด ${pct}%` : 'กำลังแปลงไฟล์เสียง');
     };
-    const done = () => { busy = false; box.hidden = true; };
+    const done = () => { busy = false; box.hidden = true; ready(); };
     xhr.onload = () => {
       done();
-      if (xhr.status === 202) { input.value = ''; pick(null); refresh(); return; }
+      if (xhr.status === 202) { input.value = ''; pick(null); return; }
       let detail = `อัปโหลดไม่สำเร็จ (${xhr.status})`;
       try { const d = JSON.parse(xhr.responseText).detail; if (typeof d === 'string') detail = d; } catch { /* not JSON */ }
-      reject(detail);
-      start.disabled = false;
+      error.textContent = detail;
     };
-    xhr.onerror = () => { done(); reject('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); start.disabled = false; };
+    xhr.onerror = () => { done(); error.textContent = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'; };
     xhr.send(body);
   };
 
-  function row(r) {
-    const li = el('li', 'py-3'), top = el('div', 'flex flex-wrap items-center gap-3'), info = el('div', 'min-w-0 flex-1');
-    info.append(el('p', 'truncate font-semibold', r.title));
-    const job = r.jobs[r.jobs.length - 1];
-    const status = !job ? '' : job.status === 'queued' ? 'อยู่ในคิว' : job.status === 'running'
-      ? (job.pieces_total ? `กำลังถอด ชิ้น ${job.pieces_done + 1 > job.pieces_total ? job.pieces_total : job.pieces_done + 1} จาก ${job.pieces_total}` : 'กำลังเตรียมเสียง')
-      : job.status === 'done' ? 'เสร็จ' : `ผิดพลาด: ${job.error || ''}`;
-    const when = new Date(r.created_at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
-    info.append(el('p', `text-sm break-words ${job && job.status === 'error' ? 'text-destructive' : 'text-muted-foreground'}`,
-      `${clock(r.duration_s)} · ${when} · ${status}${r.note ? ` · ${r.note}` : ''}`));
-    top.append(info);
-    if (job && job.status === 'done') {
-      const a = el('a', 'btn', 'ดูข้อความ');
-      a.dataset.variant = 'outline'; a.dataset.size = 'sm'; a.href = `/recordings/${r.id}`;
-      top.append(a);
-    }
-    const del = el('button', 'btn', 'ลบ');
-    del.type = 'button'; del.dataset.variant = 'ghost'; del.dataset.size = 'sm';
-    del.setAttribute('aria-label', `ลบ ${r.title}`);
-    del.onclick = () => {
-      dialog.querySelector('p').textContent = `${r.title} — ลบทั้งไฟล์เสียงและข้อความ กู้คืนไม่ได้`;
-      dialog.returnValue = 'no';
-      dialog.onclose = async () => {
-        if (dialog.returnValue !== 'yes') return;
-        await fetch(`/api/recordings/${r.id}`, { method: 'DELETE' });
-        refresh();
-      };
-      dialog.showModal();
-    };
-    top.append(del);
-    li.append(top);
-    if (job && job.status === 'running' && job.pieces_total) {
-      const bar = el('div', 'bg-muted mt-2 h-1.5 overflow-hidden rounded-full'), fill = el('div', 'bg-primary h-full');
-      fill.style.width = `${Math.round((job.pieces_done / job.pieces_total) * 100)}%`;
-      bar.append(fill);
-      li.append(bar);
-    }
-    return li;
-  }
-
-  let shown = '';
-  async function refresh() {
-    clearTimeout(timer);
-    let active = true;
-    try {
-      const rows = await (await fetch('/api/recordings')).json();
-      const snapshot = JSON.stringify(rows);
-      if (snapshot !== shown) { // rebuild only on change, so keyboard focus and screen readers are left alone
-        shown = snapshot;
-        list.replaceChildren(...rows.map(row));
-        $('#empty').hidden = rows.length > 0;
-      }
-      active = rows.some((r) => r.jobs.some((j) => j.status === 'queued' || j.status === 'running'));
-    } catch { /* server restarting: try again */ }
-    if (active) timer = setTimeout(refresh, 1500);
-  }
-  refresh();
+  markAvailable(form).then((models) => {
+    speeds = Object.fromEntries(models.map((m) => [m.id, m.speed]));
+    estimate();
+    ready();
+  });
+  subscribe((rows) => {
+    fill(list, rows.slice(0, 5));
+    $('#empty').hidden = rows.length > 0;
+  });
 })();

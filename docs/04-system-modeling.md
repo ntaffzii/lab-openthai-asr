@@ -74,7 +74,7 @@ stateDiagram-v2
 |---|---|---|
 | POST | `/api/recordings` | multipart `file`, `title?`, `models[]` (+ options) → ตรวจ/แปลงเสียง → 202 `{recording_id, job_ids}` |
 | POST | `/api/recordings/{id}/jobs` | ถอดเพิ่มด้วยโมเดลอื่น |
-| GET | `/api/jobs/{id}` · `/api/jobs/{id}/events` | สถานะ · SSE |
+| GET | `/api/jobs/{id}` · `/api/events` | สถานะ job · SSE: รายการ recording + job ทั้งหมดเมื่อมีการเปลี่ยนแปลง |
 | DELETE | `/api/jobs/{id}` | ยกเลิก |
 | GET | `/api/recordings` | `q`, `limit`, `offset` |
 | GET | `/api/recordings/{id}` | recording + transcripts + เฉลย |
@@ -92,8 +92,7 @@ stateDiagram-v2
 
 ### Request/Response Shapes
 
-**SSE `/api/jobs/{id}/events`** (event: data JSON)
-- `queued` `{position}` · `progress` `{pieces_done, pieces_total, segments: [{idx, start_s, end_s, text}]}` · `done` `{transcript_id, elapsed_model_s, elapsed_total_s, x_realtime}` · `error` `{message}` · `cancelled` `{}`
+**SSE `/api/events`**: `data:` = ผลเดียวกับ `GET /api/recordings` (แต่ละ job มี `status`, `pieces_done`, `pieces_total`, `error`); `?once=true` ส่งครั้งเดียวแล้วปิด
 
 **engine-onnx** ส่ง `tokens` (ชิ้นคำพร้อมเวลา) แล้ว web รวมเป็นคำ/ประโยคใน `web/segment.py`
 

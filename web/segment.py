@@ -13,20 +13,30 @@ SNAP_S = 1.5  # furthest a word start is moved out of silence (calibration knob)
 OFFSET_S = 0.4
 
 
+def _bare(s: str) -> str:
+    return "".join(s.split())
+
+
 def words_from_tokens(text: str, tokens: list) -> list:
-    """[] when the pieces do not spell the text (then the caller keeps the piece as one untimed-word sentence)."""
+    """[] when the pieces do not spell the text (then the caller keeps the piece as one untimed-word sentence).
+    Whitespace is ignored when matching: engines differ in whether pieces carry it (NeMo's do not)."""
     from pythainlp.tokenize import word_tokenize
 
-    joined = "".join(t[0] for t in tokens)
-    if joined.strip() != text.strip() or not text.strip():
+    full = text.strip()
+    if not full or _bare("".join(t[0] for t in tokens)) != _bare(full):
         return []
-    chars = [t for t in tokens for _ in t[0]]
-    lead = len(joined) - len(joined.lstrip())
-    pos, out = lead, []
-    for w in word_tokenize(joined.strip(), engine="newmm", keep_whitespace=True):
-        span = chars[pos : pos + len(w)]
-        out.append([w, span[0][1], span[-1][2], min(t[3] for t in span)])
-        pos += len(w)
+    chars = [t for t in tokens for c in t[0] if not c.isspace()]  # the token behind every visible character
+    pos, last_end, out = 0, chars[0][1], []
+    for w in word_tokenize(full, engine="newmm", keep_whitespace=True):
+        n = len(_bare(w))
+        if not n:
+            out.append([w, last_end, last_end, None])
+            continue
+        span = chars[pos : pos + n]
+        pos += n
+        confs = [t[3] for t in span if t[3] is not None]
+        last_end = span[-1][2]
+        out.append([w, span[0][1], last_end, min(confs) if confs else None])
     return out
 
 
@@ -73,12 +83,14 @@ def sentences(words: list) -> list:
     return done
 
 
-def build(pieces: list) -> list:
-    """pieces: [(offset_s, duration_s, text, tokens[, quiet_frames])] in order -> sentences with absolute times."""
+def build(pieces: list, lag_s: float | None = None) -> list:
+    """pieces: [(offset_s, duration_s, text, tokens[, quiet_frames])] in order -> sentences with absolute times.
+    lag_s: how late this model times its tokens (default OFFSET_S, measured for the OpenThai transducer)."""
+    lag = OFFSET_S if lag_s is None else lag_s
     out = []
     for offset, duration, text, tokens, *quiet in pieces:
         words = words_from_tokens(text, tokens)
-        words = [[w, max(round(s - OFFSET_S, 3), 0.0), max(round(e - OFFSET_S, 3), 0.0), c] for w, s, e, c in words]
+        words = [[w, max(round(s - lag, 3), 0.0), max(round(e - lag, 3), 0.0), c] for w, s, e, c in words]
         if words and quiet:
             words = snap(words, quiet[0])
         if words:
@@ -110,6 +122,9 @@ def selftest():
     OFFSET_S = real
     assert build([(10, 3, "คำ", [["คำ", 1.0, 1.2, 1.0]])])[0]["start"] == round(11.0 - real, 3)
     assert build([(10, 3, "คำ", [["คำ", 0.1, 0.2, 1.0]])])[0]["start"] == 10.0  # never before the piece
+    nospace = [["ค่า", 0.0, 0.2, None], ["pH", 0.3, 0.5, None], ["ครับ", 0.5, 0.7, None]]  # NeMo: no spaces, no confidence
+    s = build([(0, 1, "ค่า pH ครับ", nospace)], lag_s=0.0)
+    assert s[0]["text"] == "ค่า pH ครับ" and s[0]["words"][2][1] == 0.3 and s[0]["words"][0][3] is None, s
     print("segment.py selftest ok")
 
 

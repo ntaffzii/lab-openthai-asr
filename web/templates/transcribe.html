@@ -9,20 +9,18 @@
       <div id="drop" class="border-border bg-card flex flex-col items-center gap-3 rounded-lg border border-dashed px-4 py-8">
         <p id="picked" class="text-muted-foreground max-w-full text-center break-words">ลากไฟล์มาวางที่นี่</p>
         <input type="file" id="file" class="sr-only" accept="audio/*,video/*" tabindex="-1">
-        <button type="button" class="btn" data-variant="outline" id="choose">{{ icon('upload') }} เลือกไฟล์</button>
+        <div class="flex flex-wrap justify-center gap-2">
+          <button type="button" class="btn" data-variant="outline" id="choose">{{ icon('upload') }} เลือกไฟล์</button>
+          <button type="button" class="btn" data-variant="outline" id="record">{{ icon('mic') }} <span class="tabular-nums">อัดจากไมค์</span></button>
+        </div>
       </div>
-      <h2 class="mt-6 mb-2 font-semibold">โมเดล</h2>
-      <ul class="divide-y text-sm">
-        <li class="flex items-center gap-2 py-2"><input type="checkbox" class="input" checked disabled aria-label="OpenThai Edge">
-          <span class="inline-block size-2.5 rounded-xs" style="background: var(--model-openthai)"></span><span class="flex-1">OpenThai Edge</span></li>
-        <li class="text-muted-foreground flex items-center gap-2 py-2"><input type="checkbox" class="input" disabled aria-label="โมเดลอื่น">
-          <span class="flex-1">Typhoon ASR Edge และ Whisper</span><span class="badge" data-variant="outline">ชิ้นที่ 2</span></li>
-      </ul>
+      <h2 class="mt-6 mb-2 font-semibold">โมเดล <span class="text-muted-foreground text-sm font-normal">เลือกได้หลายตัว ถอดทีละตัว</span></h2>
+      {% with preset=true, eta=true %}{% include "_models.html" %}{% endwith %}
       <details class="my-3 text-sm">
         <summary class="text-muted-foreground cursor-pointer">ตัวเลือกขั้นสูง</summary>
         <div class="mt-2 flex flex-wrap items-center gap-4">
           <label>หัวถอดความ <select name="head" class="bg-card rounded-md border px-2 py-1"><option value="tdt">TDT (แม่นกว่า)</option><option value="ctc">CTC (เร็วกว่า)</option></select></label>
-          <label class="flex items-center gap-2"><input type="checkbox" name="int8" class="input" value="true"> int8</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="int8" class="input" value="true"> int8 (เฉพาะ OpenThai)</label>
         </div>
       </details>
       <button type="submit" class="btn mt-2" id="start" disabled>เริ่มถอดเสียง</button>
@@ -35,19 +33,13 @@
   </section>
 
   <section aria-labelledby="h-jobs" class="min-w-0">
-    <h2 id="h-jobs" class="mb-2 font-semibold">งานล่าสุด</h2>
-    <ul id="jobs" class="divide-y" aria-live="polite"></ul>
+    <div class="mb-2 flex items-center justify-between gap-2">
+      <h2 id="h-jobs" class="font-semibold">งานล่าสุด</h2>
+      <a class="btn" data-variant="link" data-size="sm" href="/recordings">ดูทั้งหมด</a>
+    </div>
+    <ul id="jobs" class="divide-y"></ul>
     <p id="empty" class="text-muted-foreground text-sm" hidden>ยังไม่มีงาน เลือกไฟล์แล้วกดเริ่มถอดเสียง</p>
   </section>
 </div>
-
-<dialog id="confirm" class="bg-card text-card-foreground border-border m-auto max-w-sm rounded-xl border p-6 backdrop:bg-black/50">
-  <h2 class="font-semibold">ลบรายการนี้?</h2>
-  <p class="text-muted-foreground mt-1 text-sm break-words"></p>
-  <form method="dialog" class="mt-4 flex justify-end gap-2">
-    <button class="btn" data-variant="outline" value="no">ไม่ลบ</button>
-    <button class="btn" data-variant="destructive" value="yes">ลบ</button>
-  </form>
-</dialog>
 {% endblock %}
-{% block scripts %}<script src="{{ asset('js/transcribe.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ asset('js/common.js') }}"></script><script src="{{ asset('js/transcribe.js') }}"></script>{% endblock %}

@@ -58,6 +58,8 @@ services:
     mem_limit: 3g
     environment:
       ENGINE_ONNX_URL: http://engine-onnx:8001
+      ENGINE_NEMO_URL: http://engine-nemo:8002
+      ENGINE_WHISPER_URL: http://engine-whisper:8003
     depends_on:
       - engine-onnx
     ports:

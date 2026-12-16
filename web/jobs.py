@@ -1,7 +1,10 @@
-"""One background worker: takes queued jobs in order, cuts the audio, calls the engine piece by piece."""
+"""One background worker: takes queued jobs in order, cuts the audio, calls the engine piece by piece.
 
+One job at a time on purpose: the engines share the same CPU, and a cancelled or deleted job stops at the next piece.
+"""
+
+import json
 import logging
-import os
 import threading
 import time
 import wave
@@ -10,27 +13,26 @@ import httpx
 import numpy as np
 
 import audio
+import models
 import segment
 import store
 
-ENGINES = {"openthai-edge": os.getenv("ENGINE_ONNX_URL", "http://engine-onnx:8001")}
 wake = threading.Event()
 log = logging.getLogger("jobs")
 
 
 def engine_transcribe(model: str, wav: bytes, options: dict) -> dict:
-    """POST one piece to the engine (contract: engines/common.py). Retries while the engine is still starting."""
-    import json
-
-    for attempt in range(30):
+    """POST one piece to the model's engine (contract: engines/common.py). Waits a little while an engine starts."""
+    url = models.ENGINES[models.MODELS[model]["engine"]]
+    for attempt in range(10):
         try:
             r = httpx.post(
-                f"{ENGINES[model]}/transcribe", files={"file": ("piece.wav", wav, "audio/wav")},
+                f"{url}/transcribe", files={"file": ("piece.wav", wav, "audio/wav")},
                 data={"model": model, "options": json.dumps(options)}, timeout=1800,
             )
-        except httpx.ConnectError:
-            if attempt == 29:
-                raise
+        except httpx.ConnectError as e:
+            if attempt == 9:
+                raise RuntimeError(f"ติดต่อ engine ของ {models.MODELS[model]['label']} ไม่ได้ (ยังไม่ได้เปิด?)") from e
             time.sleep(2)
             continue
         if r.status_code != 200:
@@ -40,6 +42,7 @@ def engine_transcribe(model: str, wav: bytes, options: dict) -> dict:
 
 
 def read_audio(rid: str) -> np.ndarray:
+    """The full-quality copy if a job still keeps it, otherwise the stored Opus (re-runs added later)."""
     path = store.wav_path(rid)
     if not path.exists():
         return audio.decode(str(store.audio_path(rid)))[0]
@@ -47,27 +50,35 @@ def read_audio(rid: str) -> np.ndarray:
         return np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype("float32") / 32767
 
 
-def run(job: dict):
-    import json
+def running(jid: str) -> bool:
+    job = store.job(jid)
+    return bool(job) and job["status"] == "running"
 
+
+def run(job: dict):
     t0 = time.perf_counter()
-    options = dict(json.loads(job["options_json"] or "{}"), timestamps=True)
+    options = json.loads(job["options_json"] or "{}")
     x = read_audio(job["recording_id"])
     spans = audio.pieces(x)
     store.set_job(job["id"], pieces_total=len(spans))
     results, model_s = [], 0.0
     for i, (a, b) in enumerate(spans):
-        if store.job(job["id"]) is None:  # the recording was deleted while running
+        if not running(job["id"]):  # cancelled, or the recording was deleted
             return
         j = engine_transcribe(job["model"], audio.wav_bytes(x[a:b]), options)
         model_s += j["model_seconds"]
-        results.append((a / audio.SR, (b - a) / audio.SR, j["text"], j.get("tokens") or [], audio.quiet_frames(x[a:b])))
+        tokens = j.get("tokens") or j.get("words") or []  # faster-whisper's Thai "words" are sub-word pieces too
+        results.append((a / audio.SR, (b - a) / audio.SR, j["text"], tokens, audio.quiet_frames(x[a:b])))
         store.set_job(job["id"], pieces_done=i + 1)
-    if store.job(job["id"]) is None:
-        return
     cuts = [round(a / audio.SR, 2) for a, _ in spans[1:]]
-    store.save_transcript(job, cuts, segment.build(results), round(model_s, 3), round(time.perf_counter() - t0, 3))
-    store.wav_path(job["recording_id"]).unlink(missing_ok=True)
+    sentences = segment.build(results, models.MODELS[job["model"]]["lag_s"])
+    store.save_transcript(job, cuts, sentences, round(model_s, 3), round(time.perf_counter() - t0, 3))
+
+
+def release(rid: str):
+    """Drop the full-quality copy once nothing is waiting for it."""
+    if not store.pending_jobs(rid):
+        store.wav_path(rid).unlink(missing_ok=True)
 
 
 def worker():
@@ -81,7 +92,8 @@ def worker():
             run(job)
         except Exception as e:  # any failure must end up on the job, not kill the worker
             log.exception("job %s failed", job["id"])
-            store.set_job(job["id"], status="error", error=str(e)[:500])
+            store.fail_job(job["id"], str(e)[:500])
+        release(job["recording_id"])
 
 
 def start():

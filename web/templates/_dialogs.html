@@ -1,0 +1,19 @@
+<dialog id="confirm" class="bg-card text-card-foreground border-border m-auto max-w-sm rounded-xl border p-6 backdrop:bg-black/50">
+  <h2 class="font-semibold">ลบรายการนี้?</h2>
+  <p class="text-muted-foreground mt-1 text-sm break-words"></p>
+  <form method="dialog" class="mt-4 flex justify-end gap-2">
+    <button class="btn" data-variant="outline" value="no">ไม่ลบ</button>
+    <button class="btn" data-variant="destructive" value="yes">ลบ</button>
+  </form>
+</dialog>
+<dialog id="more" class="bg-card text-card-foreground border-border m-auto w-[min(26rem,calc(100vw-2rem))] rounded-xl border p-6 backdrop:bg-black/50">
+  <h2 class="font-semibold">ถอดด้วยโมเดลอื่น</h2>
+  <p class="text-muted-foreground mt-1 mb-2 text-sm break-words"></p>
+  <form method="dialog">
+    {% with preset=false, eta=false %}{% include "_models.html" %}{% endwith %}
+    <div class="mt-4 flex justify-end gap-2">
+      <button class="btn" data-variant="outline" value="no">ปิด</button>
+      <button class="btn" value="yes">เริ่มถอด</button>
+    </div>
+  </form>
+</dialog>

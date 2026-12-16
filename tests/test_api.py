@@ -7,6 +7,7 @@ import io
 import os
 import sys
 import tempfile
+import threading
 import time
 import wave
 
@@ -23,7 +24,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 import app as web  # noqa: E402
 import audio  # noqa: E402
 import jobs  # noqa: E402
-import segment  # noqa: E402
+import models  # noqa: E402
 import store  # noqa: E402
 
 
@@ -46,7 +47,8 @@ def wav(seconds: float) -> bytes:
 @pytest.fixture(scope="module")
 def client():
     jobs.engine_transcribe = fake_engine
-    segment.OFFSET_S = 0.0  # timing calibration has its own self-test; here the fake token times must come through
+    for m in models.MODELS.values():
+        m["lag_s"] = 0.0  # timing calibration has its own self-test; here the fake token times must come through
     with TestClient(web.app, base_url="http://localhost") as c:
         yield c
 
@@ -95,7 +97,7 @@ def test_upload_to_transcript_export_and_delete(client):
 def test_rejections_leave_nothing_behind(client, monkeypatch):
     before = len(client.get("/api/recordings").json())
     assert upload(client, b"this is not audio", "x.mp3").status_code == 400
-    assert upload(client, model="other").status_code == 422
+    assert upload(client, models="other").status_code == 422
     assert upload(client, head="xyz").status_code == 422
     assert client.post("/api/recordings", files={"file": ("a.wav", wav(1))}, headers={"Origin": "http://evil.example"}).status_code == 403
     assert client.get("/", headers={"Host": "evil.example"}).status_code == 400
@@ -147,3 +149,53 @@ def test_long_audio_is_cut_into_pieces():
     spans = audio.pieces(x)
     assert len(spans) >= 3 and spans[0][0] == 0 and spans[-1][1] == len(x)
     assert all(b - a <= 300 * 16000 for a, b in spans) and all(p[1] == q[0] for p, q in zip(spans, spans[1:]))
+
+
+def test_several_models_add_more_search_and_events(client):
+    r = upload(client, models=["openthai-edge", "typhoon-asr-edge"])
+    assert r.status_code == 202 and len(r.json()["job_ids"]) == 2
+    rid = r.json()["recording_id"]
+    for jid in r.json()["job_ids"]:
+        assert finish(client, jid)["status"] == "done"
+    assert [t["model"] for t in client.get(f"/api/recordings/{rid}").json()["transcripts"]] == ["openthai-edge", "typhoon-asr-edge"]
+    assert not store.wav_path(rid).exists()
+
+    more = client.post(f"/api/recordings/{rid}/jobs", data={"models": ["typhoon-whisper-turbo"]})  # decoded from the Opus copy
+    assert more.status_code == 202 and finish(client, more.json()["job_ids"][0])["status"] == "done"
+    assert client.post(f"/api/recordings/{rid}/jobs", data={"models": ["nope"]}).status_code == 422
+    assert client.post("/api/recordings/unknown/jobs", data={"models": ["openthai-edge"]}).status_code == 404
+
+    assert rid in [x["id"] for x in client.get("/api/recordings", params={"q": "วันนี้"}).json()]  # transcript text
+    assert client.get("/api/recordings", params={"q": "100%_no"}).json() == []  # LIKE wildcards are escaped
+    events = client.get("/api/events?once=true")
+    assert events.headers["content-type"].startswith("text/event-stream") and events.text.startswith("data: [") and rid in events.text
+    assert {m["id"] for m in client.get("/api/models").json()} == set(models.MODELS)
+    for path in ("/", "/recordings", f"/recordings/{rid}", "/benchmark"):
+        assert client.get(path).status_code == 200, path
+
+
+def test_cancel_stops_at_the_next_piece(client, monkeypatch):
+    release = threading.Event()
+    calls = []
+
+    def slow(model, wav_, options):
+        calls.append(1)
+        release.wait(5)
+        return fake_engine(model, wav_, options)
+
+    monkeypatch.setattr(jobs, "engine_transcribe", slow)
+    monkeypatch.setattr(audio, "pieces", lambda x: [(0, len(x) // 2), (len(x) // 2, len(x))])
+    r = upload(client, models=["openthai-edge", "typhoon-asr-edge"])
+    rid, (first, second) = r.json()["recording_id"], r.json()["job_ids"]
+    for _ in range(100):
+        if calls:
+            break
+        time.sleep(0.05)
+    assert client.delete(f"/api/jobs/{second}").status_code == 204  # still queued: never starts
+    assert client.delete(f"/api/jobs/{first}").status_code == 204  # running: stops after the current piece
+    release.set()
+    time.sleep(0.5)
+    assert len(calls) == 1
+    assert [client.get(f"/api/jobs/{j}").json()["status"] for j in (first, second)] == ["cancelled", "cancelled"]
+    assert client.get(f"/api/recordings/{rid}").json()["transcripts"] == [] and not store.wav_path(rid).exists()
+    assert client.delete(f"/api/jobs/{first}").status_code == 409
