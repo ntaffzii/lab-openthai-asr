@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · lab-openthai-asr</title>
+  <script>
+    const saved = localStorage.getItem('theme');
+    if (saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark');
+  </script>
+  <link rel="stylesheet" href="/static/vendor/plex-thai/400.css">
+  <link rel="stylesheet" href="/static/vendor/plex-thai/600.css">
+  <link rel="stylesheet" href="/static/vendor/plex-mono/400.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="icon" href="data:,">
+</head>
+<body class="bg-background text-foreground min-h-dvh font-sans">
+  <header class="bg-card flex flex-wrap items-center gap-x-6 gap-y-1 border-b px-4 py-2 md:px-6">
+    <strong class="font-semibold">lab-openthai-asr</strong>
+    <nav class="flex flex-wrap gap-1" aria-label="หน้า">
+      {% for key, href, label in [('transcribe', '/', 'ถอดเสียง'), ('viewer', '/viewer', 'ดูข้อความ'), ('benchmark', '/benchmark', 'Benchmark')] %}
+      <a class="btn" data-variant="{{ 'secondary' if page == key else 'ghost' }}" href="{{ href }}" {% if page == key %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <span class="flex-1"></span>
+    <a class="btn" data-variant="link" href="/docs">API docs</a>
+    <button type="button" class="btn" data-variant="outline" id="theme" aria-label="สลับธีมสว่างและมืด">{{ icon('moon') }} สลับธีม</button>
+  </header>
+  <main class="mx-auto max-w-6xl p-4 md:p-6">
+    {% block content %}{% endblock %}
+  </main>
+  <script>
+    document.getElementById('theme').addEventListener('click', () => {
+      const dark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('theme', dark ? 'dark' : 'light');
+      dispatchEvent(new Event('themechange'));
+    });
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

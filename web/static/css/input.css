@@ -1,0 +1,63 @@
+/* Compiled by the Tailwind standalone CLI in the Docker build. Tokens follow DESIGN.md. */
+@import "tailwindcss" source(none);
+@source "../../templates";
+@source "../js";
+@import "../../vendor/basecoat/basecoat.css";
+
+:root {
+  --radius: 0.5rem;
+  --background: #f6f5f2;
+  --foreground: #1c1c1f;
+  --card: #fbfaf8;
+  --card-foreground: #1c1c1f;
+  --popover: #fbfaf8;
+  --popover-foreground: #1c1c1f;
+  --primary: #0e7490;
+  --primary-foreground: #fbfaf8;
+  --secondary: #ecebe7;
+  --secondary-foreground: #1c1c1f;
+  --muted: #ecebe7;
+  --muted-foreground: #62626b;
+  --accent: #ecebe7;
+  --accent-foreground: #1c1c1f;
+  --border: #d9d8d3;
+  --input: #d9d8d3;
+  --ring: #0e7490;
+  --playing: #ebf3f5;
+  --model-openthai: #0072b2;
+  --model-typhoon: #d55e00;
+}
+
+.dark {
+  --background: #161618;
+  --foreground: #e8e8ea;
+  --card: #1d1d20;
+  --card-foreground: #e8e8ea;
+  --popover: #1d1d20;
+  --popover-foreground: #e8e8ea;
+  --primary: #4cc3d9;
+  --primary-foreground: #10262b;
+  --secondary: #26262a;
+  --secondary-foreground: #e8e8ea;
+  --muted: #26262a;
+  --muted-foreground: #9a9aa3;
+  --accent: #26262a;
+  --accent-foreground: #e8e8ea;
+  --border: #34343a;
+  --input: #34343a;
+  --ring: #4cc3d9;
+  --playing: #212b2e;
+  --model-openthai: #5cb3ee;
+  --model-typhoon: #ff9a52;
+}
+
+@theme inline {
+  --font-sans: "IBM Plex Sans Thai", "Noto Sans Thai", "Leelawadee UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "Cascadia Mono", monospace;
+}
+
+@layer components {
+  .reading { line-height: 1.85; }
+  .playing { background: var(--playing); }
+  .now-word { text-decoration: underline 2px var(--primary); text-underline-offset: 6px; }
+}

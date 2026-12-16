@@ -26,7 +26,7 @@
 
 ```mermaid
 flowchart LR
-  B[เบราว์เซอร์ 127.0.0.1:8000] -- HTTP / SSE --> W[web: FastAPI + Jinja + SQLite + คิว]
+  B[เบราว์เซอร์ 127.0.0.1:8100] -- HTTP / SSE --> W[web: FastAPI + Jinja + SQLite + คิว]
   W -- ถอดรหัส ตัดชิ้น WAV 16k --> W
   W -- POST /transcribe --> E1[engine-onnx :8001<br/>OpenThai Edge]
   W -- POST /transcribe --> E2[engine-nemo :8002<br/>Typhoon ASR Edge]
@@ -44,7 +44,7 @@ flowchart LR
 - ตัดชิ้นตามช่วงเงียบ (`split_at_pauses` ของ iApp: หน้าต่าง 25 ms, hop 10 ms, เงียบ ≥ 0.25 s): OpenThai/Typhoon ASR Edge ≤ 300 s, Whisper และ Typhoon API ≤ 28 s
 - ทำทีละ job ทั้งระบบเพื่อไม่ให้ CPU แย่งกัน (ความเร็วที่วัดจึงเชื่อถือได้); Typhoon API ขนาน ≤ 4 ชิ้นและเคารพ 100 req/นาที
 - โมเดลโหลด lazy ใน engine แล้วค้างไว้; `/health` บอก `loading` ให้ UI แสดงสถานะ
-- เฉพาะ `web` เปิดพอร์ต (`127.0.0.1:8000`); engine อยู่ในเครือข่ายภายใน
+- เฉพาะ `web` เปิดพอร์ต (`127.0.0.1:8100`); engine อยู่ในเครือข่ายภายใน
 
 **Volumes:** `appdata` (named — `lab.db`, `audio/`) ห้ามใช้ bind mount ของ Windows · `hf-cache` (named) · `datasets` (named) · `./results` (bind, ให้เปิดดูจาก Windows) · `run.ps1 backup` = tar `appdata` ออก H:
 **ทรัพยากร:** `.wslconfig` RAM 24 GB / 16 threads; `mem_limit` web 2 GB, engine-onnx 2 GB, engine-nemo 6 GB, engine-whisper 8 GB
@@ -97,7 +97,7 @@ copy .env.example .env                  # TYPHOON_API_KEY=... (ไม่บั�
 docker compose build                    # ครั้งแรกนาน: NeMo + torch ~8–10 GB
 docker compose up -d
 docker compose run --rm bench smoke     # ทุก engine ถอด 1 คลิป
-start http://127.0.0.1:8000
+start http://127.0.0.1:8100
 ```
 
 ก่อน build ตรวจพื้นที่ดิสก์ของ Docker Desktop (ปกติอยู่ไดรฟ์ C:) ว่างพอ ~25 GB หรือย้ายตำแหน่ง disk image ไป H:

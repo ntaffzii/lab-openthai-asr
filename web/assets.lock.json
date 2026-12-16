@@ -1,0 +1,37 @@
+{
+ "tailwindcss": {
+  "version": "4.3.5",
+  "url": "https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.5/tailwindcss-linux-x64",
+  "sha256": "e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284d6cc"
+ },
+ "basecoat-css": {
+  "version": "1.4.6",
+  "url": "https://registry.npmjs.org/basecoat-css/-/basecoat-css-1.4.6.tgz",
+  "integrity": "sha512-WHrnN3Is1YqjBqX27Sd0IGLE6kXJ6rfdhZiWwheuugLIlX2kzwLXBYwbikFeQl8q/EF4POjix+WNwYBdvfAVaw==",
+  "license": "MIT"
+ },
+ "chart.js": {
+  "version": "4.6.3",
+  "url": "https://registry.npmjs.org/chart.js/-/chart.js-4.6.3.tgz",
+  "integrity": "sha512-KbF9XJ3USE/eqhh5yNJh5fNIu/yDtVabYaNk2SueG86wpmN4XPAp+EAiOsTMQWdvnhUEDfvqd3RJuM37cWEKXg==",
+  "license": "MIT"
+ },
+ "lucide-static": {
+  "version": "1.93.0",
+  "url": "https://registry.npmjs.org/lucide-static/-/lucide-static-1.93.0.tgz",
+  "integrity": "sha512-8DDSwY2UG8jX19WMYLoLbpKphvJiRDcTua4E6S/vk6/HeMh6HupR49I5+UwYzIHvzS54Uoj+m719+O3cwzv09w==",
+  "license": "ISC"
+ },
+ "@fontsource/ibm-plex-sans-thai": {
+  "version": "5.3.1",
+  "url": "https://registry.npmjs.org/@fontsource/ibm-plex-sans-thai/-/ibm-plex-sans-thai-5.3.1.tgz",
+  "integrity": "sha512-mQhlrTl6FC1YYZQ/IpT2Kxk5s0qSW34wms3v+0bAz8WH5t2V/7QZadU1pgAKglJaAuejHMvpqvfOBBOkRsxZoA==",
+  "license": "OFL-1.1"
+ },
+ "@fontsource/ibm-plex-mono": {
+  "version": "5.3.2",
+  "url": "https://registry.npmjs.org/@fontsource/ibm-plex-mono/-/ibm-plex-mono-5.3.2.tgz",
+  "integrity": "sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==",
+  "license": "OFL-1.1"
+ }
+}

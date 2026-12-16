@@ -68,7 +68,7 @@ stateDiagram-v2
 
 ## API Contract Summary
 
-### web (ภายนอก, `127.0.0.1:8000`)
+### web (ภายนอก, `127.0.0.1:8100`)
 
 | Method | Path | ทำอะไร |
 |---|---|---|

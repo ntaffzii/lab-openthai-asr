@@ -51,6 +51,21 @@ services:
       timeout: 5s
       retries: 5
 
+  web:
+    build:
+      context: ./web
+    restart: unless-stopped
+    mem_limit: 2g
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8100}:8000"   # localhost only (AGENTS.md hard constraint 5); 8000 is taken on this machine
+    volumes:
+      - ./results:/results:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
   bench:
     profiles: [bench]
     build:

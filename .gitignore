@@ -9,3 +9,4 @@ __pycache__/
 web/static/css/app.css
 *.db
 *.ogg
+.claude/

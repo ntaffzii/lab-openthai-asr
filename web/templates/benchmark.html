@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Benchmark{% endblock %}
+{% macro chart(id, title, note) %}
+<section class="card">
+  <header><h2>{{ title }}</h2><p class="text-muted-foreground">{{ note }}</p></header>
+  <section><div class="relative h-72"><canvas id="{{ id }}" role="img" aria-label="{{ title }}"></canvas></div></section>
+</section>
+{% endmacro %}
+{% block content %}
+<h1 class="text-2xl font-semibold">Benchmark</h1>
+<p class="text-muted-foreground mb-4 text-sm">ผลวัดจริงบนเครื่องนี้ · CER ยิ่งต่ำยิ่งดี · คิดด้วย scorer ของ lab (ไม่ใช่ของ leaderboard)</p>
+{% if not rows %}
+<div class="alert"><h2 data-title>ยังไม่มีผล</h2><section>รัน bench ก่อน แล้วรีเฟรชหน้านี้</section></div>
+{% else %}
+<div class="table-container mb-6"><table class="table">
+  <thead><tr><th>ชุดทดสอบ</th><th class="text-end">คลิป</th><th class="text-end">OpenThai CER</th><th class="text-end">Typhoon Edge CER</th><th class="text-end">ต่างกัน (95% CI)</th><th class="text-end">WER OpenThai / Typhoon</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr><td>{{ r.label }}</td><td class="text-end tabular-nums">{{ '{:,}'.format(r.clips) }}</td>
+      <td class="text-end font-semibold tabular-nums">{{ '%.2f' % r.openthai.cer }}</td><td class="text-end tabular-nums">{{ '%.2f' % r.typhoon.cer }}</td>
+      <td class="text-end tabular-nums">{{ '%.2f' % r.paired.typhoon_minus_openthai }} <span class="text-muted-foreground">({{ '%.2f' % r.paired.ci95[0] }} ถึง {{ '%.2f' % r.paired.ci95[1] }})</span></td>
+      <td class="text-end tabular-nums">{{ '%.1f' % r.openthai.wer }} / {{ '%.1f' % r.typhoon.wer }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="grid gap-6 lg:grid-cols-2">
+  {{ chart('chart-cer', 'ความผิดพลาด (CER)', 'ยิ่งต่ำยิ่งดี') }}
+  {{ chart('chart-speed', 'ความเร็ว', 'ยิ่งสูงยิ่งดี · วัดขณะเครื่องมีงานอื่นรันอยู่') }}
+  {{ chart('chart-chars', 'ผิดตามชนิดอักขระไทย', 'การันต์ผิดบ่อยที่สุด') }}
+  {% if robust %}{{ chart('chart-robust', 'ทนเสียงรบกวน', 'FLEURS 300 คลิป') }}{% endif %}
+</div>
+{% endif %}
+<script type="application/json" id="chart-data">{{ charts|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="/static/vendor/chart.umd.min.js"></script>
+<script src="/static/js/benchmark.js"></script>
+{% endblock %}

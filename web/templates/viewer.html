@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}ดูข้อความ{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-[42em] pb-40">
+  <div class="alert mb-6" role="status"><h2 data-title>ตัวอย่างหน้าตา</h2><section>ข้อความและเวลาเป็นตัวอย่างสมมติ ยังเล่นเสียงไม่ได้</section></div>
+  <h1 class="text-2xl font-semibold">ประชุมทีม.m4a</h1>
+  <p class="text-muted-foreground mb-4 text-sm">57:12 · ถอดด้วย OpenThai Edge</p>
+  <div class="mb-4 flex flex-wrap items-center gap-2">
+    <label class="relative min-w-0 flex-1"><span class="sr-only">ค้นหาในข้อความ</span><input type="search" class="input w-full" placeholder="ค้นหาในข้อความ"></label>
+    <button type="button" class="btn" data-variant="outline">{{ icon('download') }} ส่งออก SRT</button>
+  </div>
+  <ol class="space-y-1">
+    {% for time, text, playing in [
+      ('00:00:02', 'สวัสดีครับทุกคน วันนี้เราจะคุยกันเรื่องแผนงานของเดือนหน้า', false),
+      ('00:00:09', 'เรื่องแรกคือระบบถอดเสียงที่เราทดสอบกันอยู่', false),
+      ('00:00:15', 'ผลทดสอบบนชุดข้อมูลภาษาไทยออกมาแล้ว', true),
+      ('00:00:24', 'เรื่องที่สองคือหน้าเว็บ ซึ่งต้องอ่านง่ายและไม่ลายตา', false),
+      ('00:00:33', 'ใครมีความเห็นเพิ่มเติมก็เสนอได้เลยนะครับ', false)] %}
+    <li class="group grid gap-x-3 rounded-lg px-2 py-2 sm:grid-cols-[5.5rem_1fr_auto] {% if playing %}playing{% endif %}" {% if playing %}aria-current="true"{% endif %}>
+      <button type="button" class="text-muted-foreground justify-self-start font-mono text-xs leading-8 tabular-nums" aria-label="ไปที่ {{ time }}">{{ time }}</button>
+      <p class="reading text-lg">{{ text }}</p>
+      <button type="button" class="btn justify-self-start opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100" data-variant="ghost" data-size="sm">{{ icon('pencil') }} แก้ไข</button>
+    </li>
+    {% endfor %}
+  </ol>
+</div>
+<div class="bg-card fixed inset-x-0 bottom-0 border-t px-4 py-2">
+  <div class="mx-auto flex max-w-[42em] flex-wrap items-center gap-2">
+    <button type="button" class="btn" data-variant="outline" data-size="icon" aria-label="ย้อน 5 วินาที">{{ icon('rotate-ccw') }}</button>
+    <button type="button" class="btn" data-size="icon" aria-label="เล่น">{{ icon('play') }}</button>
+    <button type="button" class="btn" data-variant="outline" data-size="icon" aria-label="ข้าม 5 วินาที">{{ icon('rotate-cw') }}</button>
+    <span class="font-mono text-sm tabular-nums">00:00:17 / 00:57:12</span>
+    <div class="bg-muted h-1.5 min-w-24 flex-1 overflow-hidden rounded-full"><div class="bg-primary h-full" style="width: 8%"></div></div>
+    <label class="text-sm">ความเร็ว <select class="bg-card rounded-md border px-1 py-1"><option>0.75x</option><option selected>1x</option><option>1.5x</option><option>2x</option></select></label>
+  </div>
+</div>
+{% endblock %}
