@@ -17,6 +17,8 @@
   - การถอดเสียงเปลี่ยนจาก "stream ในคำขอเดียว" เป็น **คิวงานเบื้องหลัง + SSE** (Whisper ใหญ่ช้า, หลายโมเดลต่อไฟล์)
   - ฐานข้อมูลแยก `recordings` (ไฟล์เสียง + เฉลย) กับ `transcripts` (ผลของแต่ละโมเดล)
 
+- **Rev 8 (2026-12-16):** (ก) **เลื่อนการ benchmark Whisper** ตามที่ผู้ใช้เลือก — engine-whisper พร้อมใช้ (int8 3 ตัว) แต่ยังไม่รันเมทริกซ์ (CPU: Turbo 6.6 s/คลิป, Isan 16, Large-v3 25) · (ข) scorer ชุดอีสานเปลี่ยนเป็น **เลือกสะกดที่ใกล้สุดรายคำ** จากคอลัมน์ `raw` (เดิมรายคลิป) เพราะตรงกับตัวเลขต้นฉบับ
+
 ## ความคืบหน้า (ลงมือแล้ว)
 | วันที่ | สิ่งที่ทำ | ผล |
 |---|---|---|
@@ -37,6 +39,12 @@
 | | **ผล FLEURS เต็ม** (scorer ของเรา, 8 threads, ถอดทีละคลิปผ่าน HTTP; x-realtime = เวลาโมเดล): OpenThai NeMo TDT 7.69 (69.1×) · ONNX TDT fp32 7.712 (75.2×) · ONNX TDT int8 7.802 (87.6×) · ONNX CTC fp32 8.358 (96.3×) · **Typhoon ASR Edge NeMo TDT 8.706 (68.1×)** | |
 | | **ความต่างแบบจับคู่** (95% CI, bootstrap 2,000): Typhoon − OpenThai = **+1.016** (0.803…1.225); int8 − fp32 = +0.090 (0.009…0.176) แทบอยู่ขอบศูนย์; CTC − TDT = +0.645 (0.478…0.793) · ทิศทาง "OpenThai ดีกว่า Typhoon Edge บน FLEURS" ตรงกับที่ iApp อ้าง (7.21 vs 8.49 ด้วย scorer ของเขา ต่าง 1.28) แต่ขนาดต่างเล็กน้อย | |
 | | ข้อผิดพลาดที่แก้ระหว่างทาง: engine-onnx ขาดแพ็กเกจ `onnx` (int8 ตอบ 503) · สคริปต์ shell ติด CRLF จากการแก้ไฟล์ด้วย Python บน Windows (เพิ่ม `.gitattributes`) · รันเร็วเกินก่อน engine พร้อม (เพิ่มการรอ health) | แก้แล้ว |
+| 2026-12-16 | **engine-whisper** (faster-whisper CT2 int8, CPU): ดาวน์โหลด 3 โมเดลเฉพาะ safetensors/config (ไม่โหลด pickle) แปลงด้วย `engines/whisper/convert.py` (ctranslate2 4.9.3) revision: turbo `3c03fa84…`, large-v3 `748e8a41…`, isan `e85580d4…` | พร้อมใช้ |
+| | ความเร็ววัดจาก 8 คลิป (มีคอนเทนเนอร์โปรเจกต์อื่นรันอยู่): Turbo 2.4× (6.6 s/คลิป) · Isan 0.9× (16 s) · Large-v3 0.6× (25 s) · ข้อความ 3 คลิปตรวจด้วยตาอ่านรู้เรื่อง · **ยังไม่มี CER ของ Whisper** | เลื่อน (Rev 8) |
+| | **Phase 2 ชุด TVSpeech (570) และ Isan test (500)** — สรุปที่ `results/phase2_tvspeech_isan.json` · ค่า (scorer ของเรา): TVSpeech: OpenThai ONNX 7.923, Typhoon Edge 8.306 (ต่าง +0.383, CI 0.08…0.70) · Isan: OpenThai 5.607, Typhoon Edge 16.553 (ต่าง +10.945, CI 10.22…11.66) | เสร็จ |
+| | **ความน่าเชื่อถือของ scorer ดีขึ้น:** hyps ของ iApp ผ่าน scorer เรา: Isan **5.504 (อ้าง 5.58)**, TVSpeech **7.913 (อ้าง 8.06)**, FLEURS 7.69 (อ้าง 7.21 — ยังต่าง) · เงื่อนไข Isan: ตัวคู่ `[อีสาน]<กลาง>` เลือกที่ใกล้สุดรายคำ (คำนวณแบบ DP ตรงๆ) — เป็นการสร้างกลับ (reconstruction) ไม่ใช่โค้ดของ leaderboard | ข้อค้นพบ |
+| | **Parity:** Typhoon Edge ที่เรารัน vs ไฟล์ของ Typhoon บน TVSpeech: **567/570 เหมือนทุกตัวอักษร** (ตรงกับ 567/570 ที่ iApp รายงานไว้) · OpenThai ONNX vs iApp: TVSpeech 431/570 (0.52% ของตัวอักษร), Isan 487/499 (0.11%) | ผ่าน |
+| | ยังไม่ได้ทำใน Phase 2: GigaSpeech2 (8,823) และ gigaspeech2-typhoon (ต้องดึงเสียงจาก `speechcolab/gigaspeech2`), LOTUSDIS (13.2 GB), robustness (noise/8 kHz), `myset`, Phase 2b วิเคราะห์ภาษาไทยเชิงลึก | รอทำ |
 | ถัดไป (เดิม) | `compose` เพิ่ม engine-onnx · ดาวน์โหลด Whisper 3 ตัว + แปลง int8 (engine-whisper) · FLEURS test เต็ม + `score.py` (Phase 1) · เปลี่ยน Dockerfile ให้ใช้ lock เมื่อเสถียร | รอทำ |
 
 **สังเกตจากการรัน:** ตัวเลข x-realtime ใน Docker (TDT 74×) ต่ำกว่าที่การ์ดอ้างบน Xeon 8 core (110×) — เทียบตรงไม่ได้ (คนละ CPU, คลิปสั้น 11 s เฉลี่ย, ยังไม่ได้ปรับ threads) ต้องวัดจริงใน Phase 4 รวมเทียบ native vs Docker

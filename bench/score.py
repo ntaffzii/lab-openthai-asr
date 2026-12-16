@@ -9,6 +9,7 @@ CER = total character edits / total reference characters (pooled). 95% CI: boots
 hyps rows: {"id": <file name>, "pred_text": ...}; manifest rows: {"id", "text", "text_norm", ...}.
 The Typhoon scorer (mean of per-clip CER, its own normalisation) is NOT implemented yet: read its repository first.
 """
+
 import argparse
 import json
 import re
@@ -19,11 +20,12 @@ from rapidfuzz.distance import Levenshtein
 
 _THAI_DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
 _NUM = re.compile(r"\d+(?:,\d{3})*(?:\.\d+)?")
-_DROP = ("P", "S", "Z", "C")   # punctuation, symbols, separators, control; keep L (letters), M (Thai vowels/tone marks), N
+_DROP = ("P", "S", "Z", "C")  # punctuation, symbols, separators, control; keep L (letters), M (Thai vowels/tone marks), N
 
 
 def _thai_number(tok: str) -> str:
     from pythainlp.util import num_to_thaiword
+
     tok = tok.replace(",", "")
     if "." in tok:
         i, f = tok.split(".", 1)
@@ -34,13 +36,14 @@ def _thai_number(tok: str) -> str:
 def _expand_maiyamok(t: str) -> str:
     """'เด็กๆ' -> 'เด็กเด็ก': repeat the last word before ๆ (word = last newmm token of the letters before the mark)."""
     from pythainlp.tokenize import word_tokenize
+
     while "ๆ" in t:
         i = t.index("ๆ")
         j = i
         while j > 0 and unicodedata.category(t[j - 1])[0] in "LMN" and t[j - 1] != "ๆ":
             j -= 1
         toks = word_tokenize(t[j:i], engine="newmm", keep_whitespace=False) if i > j else []
-        t = t[:i] + (toks[-1] if toks else "") + t[i + 1:]
+        t = t[:i] + (toks[-1] if toks else "") + t[i + 1 :]
     return t
 
 
@@ -50,6 +53,43 @@ def spoken(text: str) -> str:
     t = _expand_maiyamok(t)
     t = t.lower()
     return "".join(c for c in t if unicodedata.category(c)[0] not in _DROP)
+
+
+_PAIR = re.compile(r"\[([^\]]*)\]<([^>]*)>(\s*ๆ)?")  # Isan annotation: [dialect spelling]<standard Thai spelling>
+
+
+def lattice(raw: str):
+    """Annotated reference -> [(alternative, ...), ...] in spoken form; a ๆ right after a pair repeats the chosen word."""
+    parts, pos = [], 0
+    for m in _PAIR.finditer(raw):
+        rep = 2 if m.group(3) else 1
+        parts.append((spoken(raw[pos : m.start()]),))
+        parts.append((spoken(m.group(1)) * rep, spoken(m.group(2)) * rep))
+        pos = m.end()
+    parts.append((spoken(raw[pos:]),))
+    return parts
+
+
+def closest_reference(parts, hyp: str) -> str:
+    """The reference (one alternative chosen per part) with the smallest edit distance to hyp: exact DP over the lattice."""
+    row = [(j, "") for j in range(len(hyp) + 1)]  # (cost, reference chosen so far) for each hyp prefix
+    for alts in parts:
+        best = None
+        for alt in alts:
+            cur = row
+            for c in alt:
+                nxt = [(cur[0][0] + 1, cur[0][1] + c)]
+                for j in range(1, len(hyp) + 1):
+                    cost, ref = cur[j - 1][0] + (c != hyp[j - 1]), cur[j - 1][1] + c  # match / substitution
+                    if cur[j][0] + 1 < cost:
+                        cost, ref = cur[j][0] + 1, cur[j][1] + c  # deletion
+                    if nxt[j - 1][0] + 1 < cost:
+                        cost, ref = nxt[j - 1][0] + 1, nxt[j - 1][1]  # insertion
+                    nxt.append((cost, ref))
+                cur = nxt
+            best = cur if best is None else [a if a[0] <= b[0] else b for a, b in zip(best, cur)]
+        row = best
+    return row[-1][1]
 
 
 def edits(ref: str, hyp: str):
@@ -71,8 +111,14 @@ def score(pairs, bootstrap=2000, seed=0):
     n = np.array([len(r) for _, r, _ in pairs])
     e = sdi.sum(1)
     cer = e.sum() / n.sum() * 100
-    out = dict(n_clips=len(pairs), ref_chars=int(n.sum()), cer=round(float(cer), 3),
-               substitutions=int(sdi[:, 0].sum()), deletions=int(sdi[:, 1].sum()), insertions=int(sdi[:, 2].sum()))
+    out = dict(
+        n_clips=len(pairs),
+        ref_chars=int(n.sum()),
+        cer=round(float(cer), 3),
+        substitutions=int(sdi[:, 0].sum()),
+        deletions=int(sdi[:, 1].sum()),
+        insertions=int(sdi[:, 2].sum()),
+    )
     if bootstrap:
         rng = np.random.default_rng(seed)
         idx = rng.integers(0, len(pairs), size=(bootstrap, len(pairs)))
@@ -82,41 +128,65 @@ def score(pairs, bootstrap=2000, seed=0):
 
 
 def load_pairs(hyps_path, manifest_path, ref_field="text"):
-    ref = {}
-    for l in open(manifest_path, encoding="utf-8"):
-        r = json.loads(l)
+    ref, alt, raw = {}, {}, {}
+    for line in open(manifest_path, encoding="utf-8"):
+        r = json.loads(line)
         ref[r["id"]] = r[ref_field]
+        if r.get("text_alt"):
+            alt[r["id"]] = r["text_alt"]
+        if r.get("raw") and _PAIR.search(r["raw"]):
+            raw[r["id"]] = r["raw"]
     pairs, missing = [], 0
-    for l in open(hyps_path, encoding="utf-8"):
-        h = json.loads(l)
+    for line in open(hyps_path, encoding="utf-8"):
+        h = json.loads(line)
         if h["id"] not in ref:
             missing += 1
             continue
-        pairs.append((h["id"], spoken(ref[h["id"]]), spoken(h["pred_text"])))
+        hyp, r = spoken(h["pred_text"]), spoken(ref[h["id"]])
+        if h["id"] in raw:  # Isan: the closer spelling counts for each annotated word (reproduces iApp's figure, see PLAN)
+            r = closest_reference(lattice(raw[h["id"]]), hyp)
+        elif h["id"] in alt:  # two whole-sentence spellings: the closer one counts for each clip
+            r2 = spoken(alt[h["id"]])
+            r = min((r, r2), key=lambda x: sum(edits(x, hyp)))
+        pairs.append((h["id"], r, hyp))
     if missing:
         print(f"warning: {missing} hyp ids not in manifest")
     return pairs
 
 
 def selftest():
+
     assert spoken("ราคา 1,250 บาท") == "ราคาหนึ่งพันสองร้อยห้าสิบบาท", spoken("ราคา 1,250 บาท")
     assert spoken("๓.๕ เปอร์เซ็นต์") == "สามจุดห้าเปอร์เซ็นต์", spoken("๓.๕ เปอร์เซ็นต์")
     assert spoken("เด็กๆ ชอบ pH ค่า") == "เด็กเด็กชอบphค่า", spoken("เด็กๆ ชอบ pH ค่า")
     assert spoken("สิ่งนี้เรียกว่า: “ค่า”!") == "สิ่งนี้เรียกว่าค่า"
-    assert "้" in spoken("น้ำ") and "ำ" in spoken("น้ำ")            # tone marks and vowels must survive
+    assert "้" in spoken("น้ำ") and "ำ" in spoken("น้ำ")  # tone marks and vowels must survive
     assert unicodedata.normalize("NFC", spoken("นํ้า")) == unicodedata.normalize("NFC", spoken("นํ้า"))
     assert edits("กขค", "กขค") == (0, 0, 0) and edits("กขค", "กค") == (0, 1, 0) and edits("กค", "กขค") == (0, 0, 1)
     res, _ = score([("a", "กขคง", "กขคง"), ("b", "กขคง", "กขจง")], bootstrap=0)
-    assert res["cer"] == 12.5 and res["substitutions"] == 1, res        # 1 edit / 8 reference characters
+    assert res["cer"] == 12.5 and res["substitutions"] == 1, res  # 1 edit / 8 reference characters
+    import tempfile
+
+    d = tempfile.mkdtemp()
+    open(f"{d}/m.jsonl", "w", encoding="utf-8").write(json.dumps(dict(id="a", text="ไปไหน", text_alt="ไปไส")) + "\n")
+    open(f"{d}/h.jsonl", "w", encoding="utf-8").write(json.dumps(dict(id="a", pred_text="ไปไส")) + "\n")
+    assert score(load_pairs(f"{d}/h.jsonl", f"{d}/m.jsonl"), 0)[0]["cer"] == 0.0  # matches the Isan spelling
+    open(f"{d}/m.jsonl", "w", encoding="utf-8").write(json.dumps(dict(id="a", text="x", raw="เขา[กะ]<ก็>ไป [เฮา]<เรา>")) + "\n")
+    for hyp in ("เขาก็ไปเฮา", "เขากะไปเรา"):  # any mix of spellings across words must score zero
+        open(f"{d}/h.jsonl", "w", encoding="utf-8").write(json.dumps(dict(id="a", pred_text=hyp)) + "\n")
+        assert score(load_pairs(f"{d}/h.jsonl", f"{d}/m.jsonl"), 0)[0]["cer"] == 0.0, hyp
+    assert closest_reference(lattice("[กะ]<ก็> ๆ"), "กะกะ") == "กะกะ"
     print("score.py selftest ok")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("hyps", nargs="?"); ap.add_argument("manifest", nargs="?")
+    ap.add_argument("hyps", nargs="?")
+    ap.add_argument("manifest", nargs="?")
     ap.add_argument("--ref", default="text", choices=["text", "text_norm"])
     ap.add_argument("--bootstrap", type=int, default=2000)
-    ap.add_argument("--out"); ap.add_argument("--worst", type=int, default=0)
+    ap.add_argument("--out")
+    ap.add_argument("--worst", type=int, default=0)
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:

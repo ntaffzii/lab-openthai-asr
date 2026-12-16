@@ -4,6 +4,7 @@
 
 Resamples whole clips (FLEURS: one clip = one unit, as in iApp's README). Uses score.py's normalisation.
 """
+
 import argparse
 import json
 
@@ -13,14 +14,8 @@ import score
 
 
 def per_clip(hyps, manifest, ref_field="text"):
-    ref = {json.loads(l)["id"]: json.loads(l)[ref_field] for l in open(manifest, encoding="utf-8")}
-    out = {}
-    for l in open(hyps, encoding="utf-8"):
-        h = json.loads(l)
-        if h["id"] in ref:
-            r = score.spoken(ref[h["id"]])
-            out[h["id"]] = (sum(score.edits(r, score.spoken(h["pred_text"]))), len(r))
-    return out
+    # score.load_pairs applies the same normalisation and the closer-of-two-spellings rule as score.py
+    return {i: (sum(score.edits(r, h)), len(r)) for i, r, h in score.load_pairs(hyps, manifest, ref_field)}
 
 
 if __name__ == "__main__":
@@ -35,7 +30,15 @@ if __name__ == "__main__":
     rng = np.random.default_rng(0)
     idx = rng.integers(0, len(ids), size=(a.bootstrap, len(ids)))
     d = (ea[idx].sum(1) - eb[idx].sum(1)) / n[idx].sum(1) * 100
-    print(json.dumps(dict(clips=len(ids), cer_a=round(ea.sum() / n.sum() * 100, 3), cer_b=round(eb.sum() / n.sum() * 100, 3),
-                          diff=round((ea.sum() - eb.sum()) / n.sum() * 100, 3),
-                          diff_ci95=[round(float(np.percentile(d, 2.5)), 3), round(float(np.percentile(d, 97.5)), 3)],
-                          excludes_zero=bool(np.percentile(d, 2.5) > 0 or np.percentile(d, 97.5) < 0))))
+    print(
+        json.dumps(
+            dict(
+                clips=len(ids),
+                cer_a=round(ea.sum() / n.sum() * 100, 3),
+                cer_b=round(eb.sum() / n.sum() * 100, 3),
+                diff=round((ea.sum() - eb.sum()) / n.sum() * 100, 3),
+                diff_ci95=[round(float(np.percentile(d, 2.5)), 3), round(float(np.percentile(d, 97.5)), 3)],
+                excludes_zero=bool(np.percentile(d, 2.5) > 0 or np.percentile(d, 97.5) < 0),
+            )
+        )
+    )

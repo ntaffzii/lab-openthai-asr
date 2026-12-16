@@ -1,0 +1,12 @@
+# engine-whisper: build context is ./engines (see compose.yaml)
+FROM python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir uv
+ENV UV_HTTP_TIMEOUT=600 UV_LINK_MODE=copy
+RUN uv pip install --system --no-cache faster-whisper soundfile numpy fastapi "uvicorn[standard]" python-multipart
+WORKDIR /app
+COPY common.py /app/common.py
+COPY whisper/server.py /app/server.py
+ENV HF_HOME=/cache THREADS=8 PYTHONUNBUFFERED=1
+EXPOSE 8003
+CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8003"]

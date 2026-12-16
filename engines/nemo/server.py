@@ -1,4 +1,5 @@
 """engine-nemo: Typhoon ASR Edge (and OpenThai via its .nemo, for parity with the ONNX engine) through NVIDIA NeMo on CPU."""
+
 import os
 import threading
 import time
@@ -12,18 +13,22 @@ from common import parse_options, read_piece
 
 # Pinned revisions (the Hugging Face commit that was read and tested). Change only with a new PLAN.md Rev.
 MODELS = {
-    "typhoon-asr-edge": dict(repo="typhoon-ai/typhoon-asr-edge", revision="da33d5b3ddb219e9151baf2b4429dfe50cfdc0f8",
-                             file="typhoon_asr_edge.nemo"),
-    "openthai-edge-nemo": dict(repo="iapp/OpenThai2.1-ASR-Edge-20261205", revision="3791e157165e9f72d1c7010858de5228203be860",
-                               file="OpenThai2.1-ASR-Edge-20261205.nemo"),
+    "typhoon-asr-edge": dict(
+        repo="typhoon-ai/typhoon-asr-edge", revision="da33d5b3ddb219e9151baf2b4429dfe50cfdc0f8", file="typhoon_asr_edge.nemo"
+    ),
+    "openthai-edge-nemo": dict(
+        repo="iapp/OpenThai2.1-ASR-Edge-20261205",
+        revision="3791e157165e9f72d1c7010858de5228203be860",
+        file="OpenThai2.1-ASR-Edge-20261205.nemo",
+    ),
 }
-FRAME_S = 0.08   # encoder frame = 8 x 10 ms (both models: 8x subsampling, 10 ms hop)
+FRAME_S = 0.08  # encoder frame = 8 x 10 ms (both models: 8x subsampling, 10 ms hop)
 
 torch.set_num_threads(int(os.getenv("THREADS", "8")))
 app = FastAPI(title="engine-nemo")
 _models: dict = {}
 _state = {k: "not_loaded" for k in MODELS}
-_lock = threading.Lock()   # one request at a time: NeMo decoding state is global per model and CPU cores are shared
+_lock = threading.Lock()  # one request at a time: NeMo decoding state is global per model and CPU cores are shared
 
 
 def _load(mid: str):
@@ -32,8 +37,10 @@ def _load(mid: str):
     _state[mid] = "loading"
     try:
         from nemo.utils import logging as nemo_logging
+
         nemo_logging.setLevel(nemo_logging.ERROR)
         from nemo.collections.asr.models import ASRModel
+
         m = MODELS[mid]
         path = hf_hub_download(m["repo"], m["file"], revision=m["revision"])
         model = ASRModel.restore_from(path, map_location="cpu").eval()
@@ -69,13 +76,16 @@ def health():
 
 @app.get("/models")
 def models():
-    return [dict(id=k, repo=v["repo"], revision=v["revision"], options={"head": ["tdt", "ctc"], "timestamps": [True, False]})
-            for k, v in MODELS.items()]
+    return [
+        dict(id=k, repo=v["repo"], revision=v["revision"], options={"head": ["tdt", "ctc"], "timestamps": [True, False]})
+        for k, v in MODELS.items()
+    ]
 
 
 @app.post("/transcribe")
-def transcribe(file: UploadFile = File(...), model: Literal["typhoon-asr-edge", "openthai-edge-nemo"] = Form(...),
-               options: str = Form("{}")):
+def transcribe(
+    file: UploadFile = File(...), model: Literal["typhoon-asr-edge", "openthai-edge-nemo"] = Form(...), options: str = Form("{}")
+):
     opts = parse_options(options)
     head = opts.get("head", "tdt")
     if head not in ("tdt", "ctc"):
@@ -105,5 +115,4 @@ def transcribe(file: UploadFile = File(...), model: Literal["typhoon-asr-edge", 
     words = _words(hyp) if want_ts else []
     if want_ts and not words and not notes:
         notes.append("model returned no word timestamps")
-    return dict(model=model, text=hyp.text if hasattr(hyp, "text") else str(hyp), words=words,
-                model_seconds=round(dt, 4), notes=notes)
+    return dict(model=model, text=hyp.text if hasattr(hyp, "text") else str(hyp), words=words, model_seconds=round(dt, 4), notes=notes)

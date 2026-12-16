@@ -4,6 +4,7 @@ edge_onnx.py is third-party code: it was read in full on 2026-12-16 (local file 
 when its sha256 equals the reviewed one below. int8 graphs are not shipped by iApp: they are produced once with iApp's
 own `quantize` into a derived directory of the hf-cache volume.
 """
+
 import hashlib
 import importlib.util
 import os
@@ -19,12 +20,12 @@ from common import parse_options, read_piece
 
 REPO = "iapp/OpenThai2.1-ASR-Edge-20261205"
 REVISION = "3791e157165e9f72d1c7010858de5228203be860"
-REVIEWED_SHA256 = "0a488a017a038a6f45a40e1bcb0d5ce9dc7ac7d9f0051e29fa5f414bcb976078"   # onnx/edge_onnx.py at REVISION
+REVIEWED_SHA256 = "0a488a017a038a6f45a40e1bcb0d5ce9dc7ac7d9f0051e29fa5f414bcb976078"  # onnx/edge_onnx.py at REVISION
 MODEL_ID = "openthai-edge"
 DEFAULT_THREADS = int(os.getenv("THREADS", "8"))
 
 app = FastAPI(title="engine-onnx")
-_lock = threading.Lock()   # one request at a time: CPU cores are shared and timings must stay meaningful
+_lock = threading.Lock()  # one request at a time: CPU cores are shared and timings must stay meaningful
 _asr: dict = {}
 _state = {"module": "not_loaded", "sessions": []}
 _edge = None
@@ -78,8 +79,14 @@ def health():
 
 @app.get("/models")
 def models():
-    return [dict(id=MODEL_ID, repo=REPO, revision=REVISION,
-                 options={"head": ["tdt", "ctc"], "int8": [False, True], "threads": f"1-16 (default {DEFAULT_THREADS})"})]
+    return [
+        dict(
+            id=MODEL_ID,
+            repo=REPO,
+            revision=REVISION,
+            options={"head": ["tdt", "ctc"], "int8": [False, True], "threads": f"1-16 (default {DEFAULT_THREADS})"},
+        )
+    ]
 
 
 @app.post("/transcribe")
@@ -99,5 +106,10 @@ def transcribe(file: UploadFile = File(...), model: Literal["openthai-edge"] = F
         t0 = time.perf_counter()
         text = asr.transcribe(audio)
         dt = time.perf_counter() - t0
-    return dict(model=MODEL_ID, text=text, words=[], model_seconds=round(dt, 4),
-                notes=["word timestamps not implemented in engine-onnx yet (Phase 6c)"])
+    return dict(
+        model=MODEL_ID,
+        text=text,
+        words=[],
+        model_seconds=round(dt, 4),
+        notes=["word timestamps not implemented in engine-onnx yet (Phase 6c)"],
+    )

@@ -1,0 +1,105 @@
+"""engine-whisper: Typhoon Whisper Turbo / Large-v3 / Isan through faster-whisper (CTranslate2 int8, CPU).
+
+The checkpoints are converted once by convert.py into /cache/derived/ct2/<id>-int8 (source.json records the revision).
+Decoding mirrors the model cards' Hugging Face pipeline as closely as faster-whisper allows: language th, greedy
+(beam 1) unless options.beam, temperature 0 (no fallback), no previous-text conditioning, no VAD.
+"""
+
+import json
+import os
+import threading
+import time
+from typing import Literal
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+
+from common import parse_options, read_piece
+
+IDS = ("typhoon-whisper-turbo", "typhoon-whisper-large-v3", "typhoon-isan-whisper")
+DERIVED = os.getenv("HF_HOME", "/cache") + "/derived/ct2"
+THREADS = int(os.getenv("THREADS", "8"))
+
+app = FastAPI(title="engine-whisper")
+_models: dict = {}
+_state = {k: "not_loaded" for k in IDS}
+_lock = threading.Lock()
+
+
+def _load(mid: str):
+    if mid not in _models:
+        from faster_whisper import WhisperModel
+
+        path = f"{DERIVED}/{mid}-int8"
+        if not os.path.exists(os.path.join(path, "model.bin")):
+            raise RuntimeError(f"{path} missing: run the convert image first")
+        _state[mid] = "loading"
+        try:
+            _models[mid] = WhisperModel(path, device="cpu", compute_type="int8", cpu_threads=THREADS, num_workers=1)
+            _state[mid] = "ready"
+        except Exception as e:
+            _state[mid] = f"error: {e}"
+            raise
+    return _models[mid]
+
+
+def _source(mid: str) -> dict:
+    p = f"{DERIVED}/{mid}-int8/source.json"
+    return json.load(open(p)) if os.path.exists(p) else {}
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "models": _state}
+
+
+@app.get("/models")
+def models():
+    return [
+        dict(
+            id=m,
+            **{k: _source(m).get(k) for k in ("repo", "revision", "quantization")},
+            options={"beam": "1-10 (default 1)", "timestamps": [True, False]},
+        )
+        for m in IDS
+    ]
+
+
+@app.post("/transcribe")
+def transcribe(
+    file: UploadFile = File(...),
+    model: Literal["typhoon-whisper-turbo", "typhoon-whisper-large-v3", "typhoon-isan-whisper"] = Form(...),
+    options: str = Form("{}"),
+):
+    opts = parse_options(options)
+    beam = int(opts.get("beam", 1))
+    want_ts = bool(opts.get("timestamps", False))
+    if not 1 <= beam <= 10:
+        raise HTTPException(422, "options.beam must be 1-10")
+    audio = read_piece(file.file.read())
+    with _lock:
+        try:
+            m = _load(model)
+        except Exception as e:
+            raise HTTPException(503, f"model failed to load: {e}")
+        t0 = time.perf_counter()
+        segs, info = m.transcribe(
+            audio,
+            language="th",
+            task="transcribe",
+            beam_size=beam,
+            temperature=0.0,
+            condition_on_previous_text=False,
+            vad_filter=False,
+            without_timestamps=not want_ts,
+            word_timestamps=want_ts,
+        )
+        segs = list(segs)  # the generator does the decoding: consume it inside the timed block
+        dt = time.perf_counter() - t0
+    words = [[w.word, round(w.start, 3), round(w.end, 3), round(w.probability, 3)] for s in segs for w in (s.words or [])]
+    return dict(
+        model=model,
+        text="".join(s.text for s in segs).strip(),
+        words=words,
+        model_seconds=round(dt, 4),
+        notes=[] if want_ts else ["no timestamps requested"],
+    )

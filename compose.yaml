@@ -1,4 +1,4 @@
-# Services are added phase by phase: engine-nemo, engine-onnx now; engine-onnx, engine-whisper, web, bench follow (PLAN.md Rev 7).
+# Services are added phase by phase: engine-nemo, engine-onnx, engine-whisper now; engine-onnx, engine-whisper, web, bench follow (PLAN.md Rev 7).
 name: lab-openthai-asr
 
 services:
@@ -31,6 +31,22 @@ services:
       - hf-cache:/cache
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  engine-whisper:
+    build:
+      context: ./engines
+      dockerfile: whisper/Dockerfile
+    restart: unless-stopped
+    mem_limit: 8g
+    environment:
+      THREADS: "8"
+    volumes:
+      - hf-cache:/cache
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8003/health', timeout=3)"]
       interval: 15s
       timeout: 5s
       retries: 5

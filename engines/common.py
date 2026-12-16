@@ -7,6 +7,7 @@ GET  /health      -> {"status": "ok", "models": {id: "not_loaded"|"loading"|"rea
 GET  /models      -> [{"id": ..., "repo": ..., "revision": ..., "options": {...}}]
 Engines never touch the database and never cut audio: web owns that.
 """
+
 import io
 import json
 

@@ -1,0 +1,148 @@
+{
+ "run_date": "2026-12-16",
+ "datasets": {
+  "tvspeech": "typhoon-ai/TVSpeech test @b5cca17eb2933e96badabb96531545ed1f1bc318 (570 clips, 3.75 h)",
+  "isan": "typhoon-ai/thai-dialect-isan-dataset test @dfc7e495b3069940880d184f0acfcc6b3cd4f364 (500 clips, 1.29 h)"
+ },
+ "scorer": "bench/score.py (spoken form, pooled; Isan: closer spelling per annotated word)",
+ "machine": "Ryzen 7 5700X, Docker Desktop (16 GB), 8 threads, one clip at a time over HTTP; other projects' containers were running, so speeds are lower bounds",
+ "reported_by_iapp": {
+  "tvspeech": {
+   "openthai": 8.06,
+   "typhoon_edge": 8.39
+  },
+  "isan": {
+   "openthai": 5.58,
+   "typhoon_edge": 16.78
+  }
+ },
+ "rows": [
+  {
+   "dataset": "tvspeech",
+   "run": "iapp_published_tvspeech",
+   "system": "iApp published hyps, our scorer",
+   "n_clips": 570,
+   "cer": 7.913,
+   "cer_ci95": [
+    7.456,
+    8.355
+   ],
+   "speed": null
+  },
+  {
+   "dataset": "tvspeech",
+   "run": "openthai_onnx_tdt_fp32_tvspeech",
+   "system": "OpenThai, ONNX, TDT, fp32",
+   "n_clips": 570,
+   "cer": 7.923,
+   "cer_ci95": [
+    7.466,
+    8.38
+   ],
+   "speed": {
+    "x_realtime_model": 80.3,
+    "median_s": 0.3191,
+    "p90_s": 0.3798,
+    "audio_s": 13427.2
+   }
+  },
+  {
+   "dataset": "tvspeech",
+   "run": "typhoon_asr_edge_tdt_tvspeech",
+   "system": "Typhoon ASR Edge, NeMo, TDT, fp32",
+   "n_clips": 570,
+   "cer": 8.306,
+   "cer_ci95": [
+    7.858,
+    8.742
+   ],
+   "speed": {
+    "x_realtime_model": 64.7,
+    "median_s": 0.3662,
+    "p90_s": 0.5129,
+    "audio_s": 13427.2
+   }
+  },
+  {
+   "dataset": "tvspeech",
+   "run": "typhoon_published_tvspeech",
+   "system": "Typhoon published hyps, our scorer",
+   "n_clips": 570,
+   "cer": 8.301,
+   "cer_ci95": [
+    7.854,
+    8.738
+   ],
+   "speed": null
+  },
+  {
+   "dataset": "isan",
+   "run": "iapp_published_isan",
+   "system": "iApp published hyps, our scorer",
+   "n_clips": 499,
+   "cer": 5.504,
+   "cer_ci95": [
+    4.525,
+    6.627
+   ],
+   "speed": null
+  },
+  {
+   "dataset": "isan",
+   "run": "openthai_onnx_tdt_fp32_isan",
+   "system": "OpenThai, ONNX, TDT, fp32",
+   "n_clips": 500,
+   "cer": 5.607,
+   "cer_ci95": [
+    4.599,
+    6.818
+   ],
+   "speed": {
+    "x_realtime_model": 57.9,
+    "median_s": 0.1552,
+    "p90_s": 0.2252,
+    "audio_s": 4607.3
+   }
+  },
+  {
+   "dataset": "isan",
+   "run": "typhoon_asr_edge_tdt_isan",
+   "system": "Typhoon ASR Edge, NeMo, TDT, fp32",
+   "n_clips": 500,
+   "cer": 16.553,
+   "cer_ci95": [
+    15.329,
+    17.943
+   ],
+   "speed": {
+    "x_realtime_model": 50.5,
+    "median_s": 0.1571,
+    "p90_s": 0.2392,
+    "audio_s": 4607.3
+   }
+  }
+ ],
+ "parity": {
+  "openthai_onnx_vs_iapp_published": {
+   "tvspeech": "431/570 identical, 0.52% of characters differ",
+   "isan": "487/499 identical, 0.11% of characters differ"
+  },
+  "typhoon_nemo_vs_typhoon_published_tvspeech": "567/570 identical (matches the 567/570 reported in iApp's model card)"
+ },
+ "paired_cer_differences_typhoon_minus_openthai": {
+  "tvspeech": {
+   "diff": 0.383,
+   "ci95": [
+    0.08,
+    0.701
+   ]
+  },
+  "isan": {
+   "diff": 10.945,
+   "ci95": [
+    10.22,
+    11.659
+   ]
+  }
+ }
+}
