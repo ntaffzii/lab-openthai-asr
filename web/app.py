@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import shutil
+import unicodedata
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -16,11 +17,13 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
+from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import audio
 import jobs
 import models
+import review
 import store
 
 BASE = Path(__file__).parent
@@ -140,6 +143,14 @@ def viewer_page(request: Request, rid: str):
     if not r:
         raise HTTPException(404, "ไม่พบรายการนี้")
     return page(request, "viewer", rid=rid, title=r["title"])
+
+
+@app.get("/recordings/{rid}/compare", response_class=HTMLResponse)
+def compare_page(request: Request, rid: str):
+    r = store.recording(rid)
+    if not r:
+        raise HTTPException(404, "ไม่พบรายการนี้")
+    return page(request, "compare", rid=rid, title=r["title"])
 
 
 @app.get("/benchmark", response_class=HTMLResponse)
@@ -296,12 +307,116 @@ def export_transcript(tid: str, format: Literal["srt", "vtt", "txt", "json"] = "
     t = store.transcript(tid)
     if not t:
         raise HTTPException(404, "ไม่พบข้อความนี้")
-    title = store.recording(t["recording_id"])["title"].rsplit(".", 1)[0]
-    kind = {"srt": "application/x-subrip", "vtt": "text/vtt", "txt": "text/plain", "json": "application/json"}[format]
+    return attachment(t, store.recording(t["recording_id"])["title"], format, timestamps)
+
+
+def attachment(transcript: dict, title: str, fmt: str, timestamps: bool) -> Response:
+    stem = title.rsplit(".", 1)[0]
+    kind = {"srt": "application/x-subrip", "vtt": "text/vtt", "txt": "text/plain", "json": "application/json"}[fmt]
     return Response(
-        store.export(t, format, timestamps), media_type=f"{kind}; charset=utf-8",
-        headers={"Content-Disposition": f"attachment; filename=\"transcript.{format}\"; filename*=UTF-8''{quote(title)}.{format}"},
+        store.export(transcript, fmt, timestamps), media_type=f"{kind}; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename=\"transcript.{fmt}\"; filename*=UTF-8''{quote(stem)}.{fmt}"},
     )
+
+
+class Correction(BaseModel):
+    text: str | None = Field(None, max_length=20_000)  # None: the sentence is right as it is
+    base: str | None = None  # transcript to start the reference from, if there is none yet
+
+
+def existing(rid: str) -> dict:
+    rec = store.recording(rid)
+    if not rec:
+        raise HTTPException(404, "ไม่พบรายการนี้")
+    return rec
+
+
+def reference_or_404(rid: str) -> dict:
+    ref = store.reference(rid)
+    if not ref:
+        raise HTTPException(404, "ยังไม่มีเฉลย")
+    return ref
+
+
+def ensure_reference(rec: dict, base: str | None):
+    if store.reference(rec["id"]):
+        return
+    if base not in [t["id"] for t in rec["transcripts"]]:
+        raise HTTPException(422, "ต้องระบุข้อความของโมเดลที่จะใช้เป็นจุดเริ่มของเฉลย")
+    store.start_reference(rec["id"], base)
+
+
+def full_text(segments: list) -> str:
+    return " ".join(s["text"] for s in segments)
+
+
+@app.get("/api/recordings/{rid}/reference")
+def get_reference(rid: str):
+    """The reference (null if none) and every transcript's CER over the sentences checked so far."""
+    rec = existing(rid)
+    ref = store.reference(rid)
+    scores = []
+    if ref:
+        pairs = [(s["text"], s["checked"]) for s in ref["segments"]]
+        checked = [s for s in ref["segments"] if s["checked"]]
+        for t in rec["transcripts"]:
+            result = review.measure(pairs, full_text(t["segments"]))
+            if result:
+                scores.append(dict(transcript_id=t["id"], model=t["model"], base=t["id"] == ref["base_transcript_id"], **result))
+        ref |= dict(checked=len(checked), total=len(ref["segments"]), checked_seconds=round(sum(s["end"] - s["start"] for s in checked), 1))
+    return dict(reference=ref, scores=scores)
+
+
+@app.put("/api/recordings/{rid}/reference/{idx}")
+def correct_sentence(rid: str, idx: int, body: Correction):
+    ensure_reference(existing(rid), body.base)
+    text = None if body.text is None else unicodedata.normalize("NFC", " ".join(body.text.split()))
+    if not store.check_reference(rid, idx, text):
+        raise HTTPException(404, "ไม่พบประโยคนี้")
+    return get_reference(rid)
+
+
+@app.post("/api/recordings/{rid}/reference")
+def check_all(rid: str, body: Correction):
+    """Every sentence that was not corrected is declared right."""
+    ensure_reference(existing(rid), body.base)
+    store.check_all_reference(rid)
+    return get_reference(rid)
+
+
+@app.delete("/api/recordings/{rid}/reference", status_code=204)
+def remove_reference(rid: str):
+    existing(rid)
+    store.delete_reference(rid)
+    return Response(status_code=204)
+
+
+@app.get("/api/recordings/{rid}/reference/export")
+def export_reference(rid: str, format: Literal["srt", "vtt", "txt", "json"] = "srt", timestamps: bool = True):
+    rec = existing(rid)
+    ref = reference_or_404(rid)
+    return attachment(dict(model="reference", segments=ref["segments"]), rec["title"], format, timestamps)
+
+
+@app.get("/api/recordings/{rid}/compare")
+def compare(rid: str, a: str, b: str):
+    """a and b: a transcript id, or "reference". Rows follow the sentences of a."""
+    rec = existing(rid)
+
+    def side(which: str) -> list:
+        if which == "reference":
+            return reference_or_404(rid)["segments"]
+        for t in rec["transcripts"]:
+            if t["id"] == which:
+                return t["segments"]
+        raise HTTPException(404, "ไม่พบข้อความนี้")
+
+    left, right = side(a), side(b)
+    # a space between sentences keeps the last word of one from fusing with the first of the next on screen
+    out = review.line_up([s["text"] + " " for s in left], full_text(right))
+    for row, seg in zip(out["rows"], left):
+        row["start"], row["end"] = seg["start"], seg["end"]
+    return out
 
 
 @app.get("/api/results")

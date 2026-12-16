@@ -1,14 +1,31 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<div class="mx-auto max-w-[42em] pb-44" id="viewer" data-rid="{{ rid }}">
+<div class="mx-auto max-w-[46em] pb-44" id="viewer" data-rid="{{ rid }}">
   <h1 class="text-2xl font-semibold break-words">{{ title }}</h1>
   <p id="meta" class="text-muted-foreground mb-3 text-sm" aria-live="polite">กำลังโหลด</p>
   <div class="mb-2 flex flex-wrap items-center gap-2">
-    <div id="tracks" class="flex flex-wrap gap-2" role="group" aria-label="ข้อความจากโมเดล"></div>
+    <div id="tracks" class="flex flex-wrap gap-2" role="group" aria-label="ข้อความจากโมเดลและเฉลย"></div>
     <button type="button" class="btn" data-variant="ghost" data-size="sm" id="add">ถอดด้วยโมเดลอื่น</button>
+    <a class="btn" data-variant="ghost" data-size="sm" id="compare" href="/recordings/{{ rid }}/compare" hidden>{{ icon('git-compare') }} เทียบ</a>
   </div>
   <div id="pending" class="mb-3" aria-live="polite"></div>
+
+  <section id="score" class="bg-card mb-4 rounded-lg border p-3 text-sm" aria-labelledby="h-score" hidden>
+    <div class="flex flex-wrap items-center gap-2">
+      <h2 id="h-score" class="font-semibold">ความผิดพลาดเทียบเฉลย</h2>
+      <span id="progress" class="text-muted-foreground min-w-0 flex-1" aria-live="polite"></span>
+      <button type="button" class="btn" data-variant="outline" data-size="sm" id="check-all">ที่เหลือถูกทั้งหมด</button>
+      <button type="button" class="btn" data-variant="ghost" data-size="sm" id="clear-ref">ล้างเฉลย</button>
+    </div>
+    <div class="table-container" id="score-table"><table class="table">
+      <thead><tr><th>โมเดล</th><th class="text-end">CER (%)</th><th class="text-end">เขียนผิด</th><th class="text-end">หาย</th><th class="text-end">เกิน</th></tr></thead>
+      <tbody id="scores"></tbody>
+    </table></div>
+    <p class="text-muted-foreground text-xs">คิดเฉพาะประโยคที่ตรวจแล้ว · * โมเดลที่ใช้เป็นจุดเริ่มของเฉลยมักได้คะแนนดีกว่าจริงเล็กน้อย</p>
+  </section>
+  <p id="readonly" class="text-muted-foreground mb-3 text-sm" hidden>แท็บนี้เป็นข้อความของโมเดล แก้ไขได้ในแท็บ เฉลย</p>
+
   <div class="mb-3 flex flex-wrap items-center gap-2">
     <label class="min-w-0 flex-1"><span class="sr-only">ค้นหาในข้อความ</span><input type="search" id="search" class="input w-full" placeholder="ค้นหาในข้อความ (Enter ไปจุดถัดไป)"></label>
     <span id="found" class="text-muted-foreground text-sm" aria-live="polite"></span>
@@ -25,7 +42,7 @@
 </div>
 <button type="button" id="back" class="btn fixed right-4 bottom-32 z-20 shadow-md" hidden>กลับไปตำแหน่งที่เล่น</button>
 <div class="bg-card fixed inset-x-0 bottom-0 z-20 border-t px-4 py-2" style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom))">
-  <div class="mx-auto max-w-[42em]">
+  <div class="mx-auto max-w-[46em]">
     <div class="relative h-10">
       <canvas id="wave" class="h-full w-full" aria-hidden="true"></canvas>
       <input type="range" id="seek" class="peer absolute inset-0 h-full w-full cursor-pointer opacity-0" min="0" max="1" step="0.1" value="0" aria-label="ตำแหน่งเสียง">

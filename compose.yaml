@@ -54,6 +54,8 @@ services:
   web:
     build:
       context: ./web
+      additional_contexts:
+        bench: ./bench           # web copies bench/score.py
     restart: unless-stopped
     mem_limit: 3g
     environment:

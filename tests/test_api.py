@@ -29,8 +29,9 @@ import store  # noqa: E402
 
 
 def fake_engine(model, wav, options):
-    tokens = [["สวัสดี", 0.1, 0.5, 0.9], ["ครับ", 0.5, 0.8, 0.9], ["วันนี้", 2.0, 2.4, 0.9]]
-    return dict(text="สวัสดีครับวันนี้", tokens=tokens, model_seconds=0.01)
+    polite = "คับ" if model == "typhoon-asr-edge" else "ครับ"  # the second model mishears one letter
+    tokens = [["สวัสดี", 0.1, 0.5, 0.9], [polite, 0.5, 0.8, 0.9], ["วันนี้", 2.0, 2.4, 0.9]]
+    return dict(text=f"สวัสดี{polite}วันนี้", tokens=tokens, model_seconds=0.01)
 
 
 def wav(seconds: float) -> bytes:
@@ -199,3 +200,40 @@ def test_cancel_stops_at_the_next_piece(client, monkeypatch):
     assert [client.get(f"/api/jobs/{j}").json()["status"] for j in (first, second)] == ["cancelled", "cancelled"]
     assert client.get(f"/api/recordings/{rid}").json()["transcripts"] == [] and not store.wav_path(rid).exists()
     assert client.delete(f"/api/jobs/{first}").status_code == 409
+
+
+def test_correct_into_a_reference_score_and_compare(client):
+    r = upload(client, models=["openthai-edge", "typhoon-asr-edge"])
+    rid = r.json()["recording_id"]
+    for jid in r.json()["job_ids"]:
+        finish(client, jid)
+    openthai, typhoon = [t["id"] for t in client.get(f"/api/recordings/{rid}").json()["transcripts"]]
+    base = f"/api/recordings/{rid}/reference"
+    assert client.get(base).json() == {"reference": None, "scores": []}
+    assert client.put(f"{base}/0", json={"text": "x"}).status_code == 422  # nothing to start from
+    assert client.put(f"{base}/9", json={"text": "x", "base": openthai}).status_code == 404
+
+    out = client.put(f"{base}/0", json={"text": "  สวัสดีครับ  ", "base": openthai}).json()  # first sentence confirmed as it is
+    assert (out["reference"]["checked"], out["reference"]["total"]) == (1, 2)
+    assert {s["model"]: s["cer"] for s in out["scores"]} == {"openthai-edge": 0.0, "typhoon-asr-edge": 10.0}  # ร lost: 1 of 10
+
+    out = client.put(f"{base}/1", json={"text": "วันนี้ดี"}).json()  # both models missed the last word
+    cer = {s["model"]: (s["cer"], s["deletions"]) for s in out["scores"]}
+    assert cer["openthai-edge"][1] == 2 and cer["typhoon-asr-edge"][1] == 3, cer
+    segs = out["reference"]["segments"]
+    assert segs[1]["edited"] and segs[1]["words"] == [] and segs[0]["words"], segs
+    assert out["scores"][0]["base"] is True
+
+    assert client.post(base, json={}).json()["reference"]["checked"] == 2
+    assert client.get(f"{base}/export?format=txt&timestamps=false").text == "สวัสดีครับ\nวันนี้ดี\n"
+    rows = client.get(f"/api/recordings/{rid}/compare?a=reference&b={typhoon}").json()
+    assert rows["difference"] > 0 and len(rows["rows"]) == 2
+    assert any(tag == "del" for row in rows["rows"] for _, tag in row["left"])
+    assert client.get(f"/api/recordings/{rid}/compare?a={openthai}&b=nope").status_code == 404
+    assert client.get(f"/recordings/{rid}/compare").status_code == 200
+    listed = next(x for x in client.get("/api/recordings").json() if x["id"] == rid)
+    assert listed["reference"] == {"checked": 2, "total": 2}
+
+    assert client.put(f"{base}/0", json={"text": "x"}, headers={"Origin": "http://evil.example"}).status_code == 403
+    assert client.delete(base).status_code == 204 and client.get(base).json()["reference"] is None
+    assert client.get(f"{base}/export").status_code == 404

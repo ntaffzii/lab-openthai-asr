@@ -29,6 +29,14 @@ CREATE TABLE jobs(
   error TEXT, transcript_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 """
 
+REFERENCE_SCHEMA = """
+CREATE TABLE reference_segments(
+  recording_id TEXT NOT NULL REFERENCES recordings ON DELETE CASCADE, idx INTEGER NOT NULL,
+  start_s REAL NOT NULL, end_s REAL NOT NULL, text TEXT NOT NULL, words_json TEXT,
+  base_transcript_id TEXT, checked INTEGER NOT NULL DEFAULT 0, edited INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (recording_id, idx));
+"""
+
 
 def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
@@ -60,6 +68,8 @@ def init():
             con.executescript(SCHEMA + "PRAGMA user_version=1;")
         if con.execute("PRAGMA user_version").fetchone()[0] == 1:  # v2: what was wrong with the uploaded file, if anything
             con.executescript("ALTER TABLE recordings ADD COLUMN note TEXT; PRAGMA user_version=2;")
+        if con.execute("PRAGMA user_version").fetchone()[0] == 2:  # v3: the user's corrected reference
+            con.executescript(REFERENCE_SCHEMA + "PRAGMA user_version=3;")
         # a restart interrupted the running job: start it again from the first piece
         con.execute("UPDATE jobs SET status='queued', pieces_done=0 WHERE status='running'")
 
@@ -173,6 +183,9 @@ def recordings(limit: int = 50, q: str = "") -> list:
             r["jobs"] = [dict(j) for j in con.execute(
                 "SELECT id, model, status, pieces_done, pieces_total, error, transcript_id FROM jobs "
                 "WHERE recording_id=? ORDER BY created_at, rowid", (r["id"],))]
+            done, total = con.execute(
+                "SELECT COALESCE(SUM(checked), 0), COUNT(*) FROM reference_segments WHERE recording_id=?", (r["id"],)).fetchone()
+            r["reference"] = dict(checked=done, total=total) if total else None
     return rows
 
 
@@ -236,3 +249,54 @@ def export(t: dict, fmt: str, timestamps: bool = True) -> str:
     if fmt == "txt":
         return "".join((f"[{stamp(s['start'])[:8]}] " if timestamps else "") + s["text"] + "\n" for s in segs)
     return json.dumps(dict(model=t["model"], segments=segs), ensure_ascii=False, indent=1)
+
+
+# ---- the user's corrected reference ----
+def reference(rid: str) -> dict | None:
+    with db() as con:
+        rows = con.execute("SELECT * FROM reference_segments WHERE recording_id=? ORDER BY idx", (rid,)).fetchall()
+    if not rows:
+        return None
+    return dict(base_transcript_id=rows[0]["base_transcript_id"], segments=[
+        dict(idx=r["idx"], start=r["start_s"], end=r["end_s"], text=r["text"], checked=bool(r["checked"]), edited=bool(r["edited"]),
+             words=json.loads(r["words_json"] or "[]"))
+        for r in rows])
+
+
+def start_reference(rid: str, transcript_id: str):
+    """Copy one transcript as the starting point of the reference; does nothing if there already is one."""
+    with db() as con:
+        if con.execute("SELECT 1 FROM reference_segments WHERE recording_id=? LIMIT 1", (rid,)).fetchone():
+            return
+        con.execute(
+            "INSERT INTO reference_segments(recording_id, idx, start_s, end_s, text, words_json, base_transcript_id) "
+            "SELECT ?, s.idx, s.start_s, s.end_s, s.text, s.words_json, t.id FROM segments s JOIN transcripts t ON t.id = s.transcript_id "
+            "WHERE t.id=? AND t.recording_id=?",
+            (rid, transcript_id, rid),
+        )
+
+
+def check_reference(rid: str, idx: int, text: str | None) -> bool:
+    """Mark one sentence as checked, with new text if given. Word times are dropped once the words change."""
+    with db() as con:
+        row = con.execute("SELECT text FROM reference_segments WHERE recording_id=? AND idx=?", (rid, idx)).fetchone()
+        if not row:
+            return False
+        if text is None or text == row["text"]:
+            con.execute("UPDATE reference_segments SET checked=1 WHERE recording_id=? AND idx=?", (rid, idx))
+        else:
+            con.execute(
+                "UPDATE reference_segments SET checked=1, edited=1, text=?, words_json='[]' WHERE recording_id=? AND idx=?",
+                (text, rid, idx),
+            )
+    return True
+
+
+def check_all_reference(rid: str):
+    with db() as con:
+        con.execute("UPDATE reference_segments SET checked=1 WHERE recording_id=?", (rid,))
+
+
+def delete_reference(rid: str):
+    with db() as con:
+        con.execute("DELETE FROM reference_segments WHERE recording_id=?", (rid,))

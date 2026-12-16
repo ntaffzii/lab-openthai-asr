@@ -78,8 +78,10 @@ stateDiagram-v2
 | DELETE | `/api/jobs/{id}` | ยกเลิก |
 | GET | `/api/recordings` | `q`, `limit`, `offset` |
 | GET | `/api/recordings/{id}` | recording + transcripts + เฉลย |
-| PATCH | `/api/recordings/{id}` | `title`, `reviewed` |
-| PUT | `/api/recordings/{id}/reference/{idx}` | แก้ประโยคเฉลย (ข้อความว่าง = คืนค่าจากแทร็กฐาน) |
+| GET | `/api/recordings/{id}/reference` | เฉลย (หรือ null) + CER ของทุกโมเดลบนประโยคที่ตรวจแล้ว |
+| PUT | `/api/recordings/{id}/reference/{idx}` | `{text, base}` ตรวจหนึ่งประโยค (`text` null = ถูกอยู่แล้ว, ว่าง = ไม่มีคำพูด); ครั้งแรกคัดลอกจาก transcript `base` |
+| POST / DELETE | `/api/recordings/{id}/reference` | ถือว่าที่เหลือถูกทั้งหมด / ล้างเฉลย |
+| GET | `/api/recordings/{id}/compare?a=&b=` | สองผล (transcript id หรือ `reference`) จัดแถวตามประโยคของ a พร้อมจุดต่าง |
 | DELETE | `/api/recordings/{id}` | ลบทั้งหมด |
 | GET | `/api/recordings/{id}/audio` | Opus, HTTP Range → 206 |
 | GET | `/api/recordings/{id}/waveform` | peak envelope ย่อแล้ว |

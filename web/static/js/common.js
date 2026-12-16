@@ -95,10 +95,16 @@ window.lab = (() => {
     if (!res.ok) alert(`เริ่มถอดไม่สำเร็จ (${res.status})`);
   }
 
-  async function remove(r) {
+  function confirmAction(title, text, yes) {
     const dialog = document.getElementById('confirm');
-    dialog.querySelector('p').textContent = `${r.title} — ลบทั้งไฟล์เสียงและข้อความทุกโมเดล กู้คืนไม่ได้`;
-    if (!(await ask(dialog))) return false;
+    dialog.querySelector('h2').textContent = title;
+    dialog.querySelector('p').textContent = text;
+    dialog.querySelector('button[value=yes]').textContent = yes;
+    return ask(dialog);
+  }
+
+  async function remove(r) {
+    if (!(await confirmAction('ลบรายการนี้?', `${r.title} — ลบทั้งไฟล์เสียง ข้อความทุกโมเดล และเฉลย กู้คืนไม่ได้`, 'ลบ'))) return false;
     await fetch(`/api/recordings/${r.id}`, { method: 'DELETE' });
     return true;
   }
@@ -108,7 +114,8 @@ window.lab = (() => {
     const li = el('li', 'py-3'), top = el('div', 'flex flex-wrap items-start gap-3'), info = el('div', 'min-w-0 flex-1');
     info.append(el('p', 'truncate font-semibold', r.title));
     const when = new Date(r.created_at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
-    info.append(el('p', 'text-muted-foreground text-sm break-words', `${clock(r.duration_s)} · ${when}${r.note ? ` · ${r.note}` : ''}`));
+    const checked = r.reference ? ` · เฉลยตรวจแล้ว ${r.reference.checked}/${r.reference.total} ประโยค` : '';
+    info.append(el('p', 'text-muted-foreground text-sm break-words', `${clock(r.duration_s)} · ${when}${checked}${r.note ? ` · ${r.note}` : ''}`));
     r.jobs.forEach((j) => info.append(jobLine(j)));
     const actions = el('div', 'flex flex-wrap gap-2');
     if (r.jobs.some((j) => j.status === 'done')) {
@@ -139,5 +146,5 @@ window.lab = (() => {
     if (key) list.querySelector(`[data-key="${key}"]`)?.focus();
   }
 
-  return { el, clock, label, active, jobLine, subscribe, markAvailable, transcribeMore, fill };
+  return { el, button, clock, label, active, jobLine, subscribe, markAvailable, transcribeMore, confirmAction, fill };
 })();

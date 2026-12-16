@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}เทียบ · {{ title }}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-6xl pb-28" id="cmp" data-rid="{{ rid }}">
+  <a class="btn" data-variant="link" data-size="sm" href="/recordings/{{ rid }}">กลับไปหน้าอ่าน</a>
+  <h1 class="text-2xl font-semibold break-words">เทียบ · {{ title }}</h1>
+  <div class="my-3 flex flex-wrap items-center gap-3 text-sm">
+    <label>ซ้าย <select id="left" class="bg-card rounded-md border px-2 py-1"></select></label>
+    <label>ขวา <select id="right" class="bg-card rounded-md border px-2 py-1"></select></label>
+    <button type="button" class="btn" data-variant="outline" data-size="sm" id="next">จุดต่างถัดไป</button>
+    <span id="summary" class="text-muted-foreground" aria-live="polite"></span>
+  </div>
+  <p class="text-muted-foreground mb-3 text-sm">สัญลักษณ์: <span class="diff-sub">เขียนต่าง</span> · <span class="diff-del">มีแต่ซ้าย</span> · <span class="diff-ins">มีแต่ขวา</span> · ไม่นับการเว้นวรรคและตัวพิมพ์เล็กใหญ่</p>
+  <ol id="rows" class="divide-y"></ol>
+</div>
+<div class="bg-card fixed inset-x-0 bottom-0 z-20 border-t px-4 py-2">
+  <audio id="audio" controls preload="metadata" class="mx-auto w-full max-w-3xl" src="/api/recordings/{{ rid }}/audio"></audio>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('js/common.js') }}"></script><script src="{{ asset('js/compare.js') }}"></script>{% endblock %}
