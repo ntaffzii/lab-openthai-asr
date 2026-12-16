@@ -104,4 +104,4 @@ start http://127.0.0.1:8100
 
 ## Deployment Strategy
 
-ไม่มี deploy: รันบนเครื่องนี้เท่านั้นผ่าน Compose; อัปเดตด้วย `docker compose up --build -d`; สำรองข้อมูลด้วย `run.ps1 backup`; เมื่อ iApp/Typhoon ปล่อยรุ่นใหม่ ให้ pin revision ใหม่และรัน `bench` ซ้ำ แล้วบันทึกเป็น Rev ใหม่ใน PLAN.md
+ไม่มี deploy: รันบนเครื่องนี้เท่านั้นผ่าน Compose; อัปเดตด้วย `docker compose up --build -d`; สำรองข้อมูลด้วย `run.ps1 backup` กู้คืนด้วย `run.ps1 restore <ไฟล์>`; เมื่อ iApp/Typhoon ปล่อยรุ่นใหม่ ให้ pin revision ใหม่และรัน `bench` ซ้ำ แล้วบันทึกเป็น Rev ใหม่ใน PLAN.md

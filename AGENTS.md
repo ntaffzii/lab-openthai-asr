@@ -1,6 +1,6 @@
 # Operational Guide for AI Agents — lab-openthai-asr
 
-Status: planning complete (`PLAN.md` Rev 7), implementation starts at Phase 0. Commands below are the **target** interface; create them as the phases land and keep this file in sync.
+Status: web slices 1-4 and the main benchmarks are done (`PLAN.md` progress table). Keep the commands below in sync with the code.
 
 ## Stack & Repository Layout
 
@@ -10,22 +10,23 @@ Status: planning complete (`PLAN.md` Rev 7), implementation starts at Phase 0. C
 - `results/` — benchmark JSON (bind mount, source of truth for every number in `REPORT.md` and the Benchmark page)
 - `docs/` — specs `01`–`05`; `PLAN.md` — decision log (do not rewrite history, append a Rev)
 
-## Build, Test & Lint Commands (target)
+## Build, Test & Lint Commands
 
 ```powershell
 # Everything (Docker Desktop + WSL2)
-docker compose up --build -d          # web + engine-onnx + engine-nemo + engine-whisper
-.\run.ps1 dev                          # profile dev: uvicorn --reload + tailwind --watch
-.\run.ps1 bench smoke                  # one clip through every engine
-.\run.ps1 bench <name>                 # profile bench, e.g. matrix | analyze | long-audio | speed
-.\run.ps1 backup                       # tar the appdata volume to H:\
+docker compose up --build -d                  # web + engine-onnx + engine-nemo + engine-whisper
+.\run.ps1 up                                  # same without rebuilding; also: logs [service]
+.\run.ps1 bench python analyze.py             # any command in the bench container (profile bench)
+.\run.ps1 backup                              # data\backup\lab-<UTC>.tar (database + audio), safe while running
+.\run.ps1 restore data\backup\<file>.tar      # asks to type RESTORE; backs up the current data first
 
 # Inside a service image (web/ example)
-uv sync --frozen
 ruff check . ; ruff format --check .
-pytest                                  # see tests/test_api.py header: runs inside the web image with a fake engine
-python segment.py                       # web/: word and sentence timing self-test
-python score.py --selftest              # also: analyze.py / asr.py --selftest
+pytest                                        # see tests/test_api.py header: runs inside the web image with a fake engine
+python segment.py                             # web/: word and sentence timing self-test
+python review.py                              # web/: reference scoring self-test
+python backup.py --selftest                   # web/
+python score.py --selftest                    # also: analyze.py / asr.py / long_audio.py --selftest
 ```
 
 ## Conventions

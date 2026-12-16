@@ -22,6 +22,20 @@ start http://127.0.0.1:8100
 
 ต้องมี Docker Desktop (WSL2) และพื้นที่ดิสก์ที่เก็บ image ของ Docker ว่างอย่างน้อย ~25 GB (NeMo + PyTorch + โมเดล Whisper) — ดู `docs/03-tech-stack-architecture.md`
 
+## สำรองและกู้คืนข้อมูล
+
+```powershell
+.\run.ps1 backup
+```
+
+ได้ไฟล์ `data\backup\lab-<เวลา UTC>.tar` (ฐานข้อมูล + เสียง) ทำได้ขณะเว็บรันอยู่
+
+```powershell
+.\run.ps1 restore data\backup\<ชื่อไฟล์>.tar
+```
+
+ต้องพิมพ์ `RESTORE` ยืนยัน ระบบสำรองของปัจจุบันก่อน แล้วแทนที่ฐานข้อมูลด้วยไฟล์ที่เลือก ไฟล์สำรองมีเสียงและข้อความของคุณแบบไม่เข้ารหัส และอยู่ดิสก์เดียวกับโปรเจกต์ ควรคัดลอกไปเก็บที่อื่นด้วย ถ้า PowerShell ไม่ยอมรันสคริปต์ให้ใช้ `powershell -ExecutionPolicy Bypass -File .\run.ps1 backup`
+
 ## Documentation
 
 1. [Project Overview](./docs/01-project-overview.md)
