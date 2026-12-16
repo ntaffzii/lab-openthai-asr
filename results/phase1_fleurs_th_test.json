@@ -1,0 +1,172 @@
+{
+ "run_date": "2026-12-16",
+ "dataset": "google/fleurs th_th test @70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+ "n_clips": 1021,
+ "scorer": "bench/score.py leaderboard-spoken-pooled (our reconstruction; NOT iApp's board_score.py)",
+ "machine": "Ryzen 7 5700X, 16 threads available, Docker Desktop 29 WSL2 (16 GB RAM), engines use 8 threads, one clip at a time over HTTP",
+ "caveat": "iApp reports FLEURS 7.21 with its own scorer; our scorer gives 7.69 on the same published hypotheses, so absolute CER differs; compare only rows of this file with each other",
+ "revisions": {
+  "openthai": "3791e157165e9f72d1c7010858de5228203be860",
+  "typhoon_asr_edge": "da33d5b3ddb219e9151baf2b4429dfe50cfdc0f8"
+ },
+ "rows": [
+  {
+   "run": "iapp_published_fleurs",
+   "system": "iApp published hyps (NeMo TDT), our scorer",
+   "cer": 7.69,
+   "cer_ci95": [
+    6.986,
+    8.477
+   ],
+   "substitutions": 3354,
+   "deletions": 1683,
+   "insertions": 4666,
+   "speed": null
+  },
+  {
+   "run": "openthai_edge_nemo_tdt_fleurs",
+   "system": "OpenThai, NeMo, TDT, fp32",
+   "cer": 7.69,
+   "cer_ci95": [
+    6.974,
+    8.491
+   ],
+   "substitutions": 3354,
+   "deletions": 1683,
+   "insertions": 4666,
+   "speed": {
+    "x_realtime_model": 69.1,
+    "median_s": 0.1592,
+    "p90_s": 0.2573,
+    "audio_s": 12292.4,
+    "timed_clips": 1018
+   }
+  },
+  {
+   "run": "openthai_onnx_tdt_fp32_fleurs",
+   "system": "OpenThai, ONNX, TDT, fp32",
+   "cer": 7.712,
+   "cer_ci95": [
+    7.006,
+    8.519
+   ],
+   "substitutions": 3388,
+   "deletions": 1686,
+   "insertions": 4657,
+   "speed": {
+    "x_realtime_model": 75.2,
+    "median_s": 0.1525,
+    "p90_s": 0.2257,
+    "audio_s": 12292.4,
+    "timed_clips": 1018
+   }
+  },
+  {
+   "run": "openthai_onnx_tdt_int8_fleurs",
+   "system": "OpenThai, ONNX, TDT, int8",
+   "cer": 7.802,
+   "cer_ci95": [
+    7.086,
+    8.612
+   ],
+   "substitutions": 3450,
+   "deletions": 1665,
+   "insertions": 4729,
+   "speed": {
+    "x_realtime_model": 87.6,
+    "median_s": 0.1313,
+    "p90_s": 0.194,
+    "audio_s": 12292.4,
+    "timed_clips": 1018
+   }
+  },
+  {
+   "run": "openthai_onnx_ctc_fp32_fleurs",
+   "system": "OpenThai, ONNX, CTC, fp32",
+   "cer": 8.358,
+   "cer_ci95": [
+    7.654,
+    9.148
+   ],
+   "substitutions": 3264,
+   "deletions": 2612,
+   "insertions": 4669,
+   "speed": {
+    "x_realtime_model": 96.3,
+    "median_s": 0.1198,
+    "p90_s": 0.1773,
+    "audio_s": 12292.4,
+    "timed_clips": 1018
+   }
+  },
+  {
+   "run": "typhoon_asr_edge_tdt_fleurs",
+   "system": "Typhoon ASR Edge, NeMo, TDT, fp32",
+   "cer": 8.706,
+   "cer_ci95": [
+    7.996,
+    9.516
+   ],
+   "substitutions": 4071,
+   "deletions": 2199,
+   "insertions": 4715,
+   "speed": {
+    "x_realtime_model": 68.1,
+    "median_s": 0.1629,
+    "p90_s": 0.2516,
+    "audio_s": 12292.4,
+    "timed_clips": 1018
+   }
+  }
+ ],
+ "parity": {
+  "openthai_nemo_vs_iapp_published": {
+   "identical_clips": 1021,
+   "of": 1021
+  },
+  "openthai_onnx_tdt_fp32_vs_iapp_published": {
+   "identical_clips": 963,
+   "of": 1021,
+   "char_distance": 270,
+   "pct_of_chars": 0.2095
+  }
+ },
+ "paired_cer_differences": [
+  {
+   "a": "typhoon_asr_edge_tdt",
+   "b": "openthai_edge_nemo_tdt",
+   "diff": 1.016,
+   "ci95": [
+    0.803,
+    1.225
+   ]
+  },
+  {
+   "a": "openthai_onnx_tdt_int8",
+   "b": "openthai_onnx_tdt_fp32",
+   "diff": 0.09,
+   "ci95": [
+    0.009,
+    0.176
+   ]
+  },
+  {
+   "a": "openthai_onnx_ctc_fp32",
+   "b": "openthai_onnx_tdt_fp32",
+   "diff": 0.645,
+   "ci95": [
+    0.478,
+    0.793
+   ]
+  },
+  {
+   "a": "openthai_onnx_tdt_fp32",
+   "b": "openthai_edge_nemo_tdt",
+   "diff": 0.022,
+   "ci95": [
+    -0.017,
+    0.06
+   ]
+  }
+ ]
+}

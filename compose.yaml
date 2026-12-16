@@ -1,4 +1,4 @@
-# Services are added phase by phase: engine-nemo now; engine-onnx, engine-whisper, web, bench follow (PLAN.md Rev 7).
+# Services are added phase by phase: engine-nemo, engine-onnx now; engine-onnx, engine-whisper, web, bench follow (PLAN.md Rev 7).
 name: lab-openthai-asr
 
 services:
@@ -18,6 +18,34 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+
+  engine-onnx:
+    build:
+      context: ./engines
+      dockerfile: onnx/Dockerfile
+    restart: unless-stopped
+    mem_limit: 2g
+    environment:
+      THREADS: "8"
+    volumes:
+      - hf-cache:/cache
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  bench:
+    profiles: [bench]
+    build:
+      context: ./bench
+    volumes:
+      - hf-cache:/cache
+      - datasets:/datasets
+      - ./results:/results
+      - ./bench:/app            # dev: edit on the host, run in the container
+      - ./tests:/tests:ro
+    working_dir: /app
 
 volumes:
   hf-cache:
