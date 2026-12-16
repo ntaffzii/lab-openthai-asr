@@ -84,7 +84,7 @@
       : job.status === 'done' ? 'เสร็จ' : `ผิดพลาด: ${job.error || ''}`;
     const when = new Date(r.created_at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
     info.append(el('p', `text-sm break-words ${job && job.status === 'error' ? 'text-destructive' : 'text-muted-foreground'}`,
-      `${clock(r.duration_s)} · ${when} · ${status}`));
+      `${clock(r.duration_s)} · ${when} · ${status}${r.note ? ` · ${r.note}` : ''}`));
     top.append(info);
     if (job && job.status === 'done') {
       const a = el('a', 'btn', 'ดูข้อความ');

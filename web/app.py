@@ -155,7 +155,7 @@ def create_recording(
         if upload.stat().st_size > MAX_BYTES:
             raise HTTPException(413, "ไฟล์ใหญ่เกิน 2.5 GB")
         try:
-            x = audio.decode(str(upload))
+            x, skipped = audio.decode(str(upload))
         except audio.TooLong:
             raise HTTPException(413, "เสียงยาวเกิน 2 ชั่วโมง") from None
         except audio.NotAudio as e:
@@ -163,8 +163,9 @@ def create_recording(
         audio.save_opus(x, str(store.audio_path(rid)))
         store.wav_path(rid).write_bytes(audio.wav_bytes(x))
         name = (file.filename or "audio")[:200]
+        note = f"ข้ามข้อมูลในไฟล์ที่อ่านไม่ได้ {skipped} ช่วง" if skipped else None
         jid = store.add_recording(rid, title.strip()[:200] or name, name, len(x) / audio.SR, audio.peaks(x), model,
-                                  {"head": head, "int8": int8})
+                                  {"head": head, "int8": int8}, note)
     except Exception:
         store.audio_path(rid).unlink(missing_ok=True)
         store.wav_path(rid).unlink(missing_ok=True)

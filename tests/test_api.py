@@ -10,6 +10,7 @@ import tempfile
 import time
 import wave
 
+import av
 import numpy as np
 import pytest
 
@@ -103,6 +104,31 @@ def test_rejections_leave_nothing_behind(client, monkeypatch):
     assert r.status_code == 413 and "2 ชั่วโมง" in r.json()["detail"]
     assert len(client.get("/api/recordings").json()) == before
     assert list((store.DATA / "tmp").iterdir()) == []
+
+
+def mp3_with_junk_tail(seconds: float = 6) -> bytes:
+    """A good MP3 followed by non-audio text, as some recorder apps write it."""
+    t = np.arange(int(seconds * 16000)) / 16000
+    x = (np.sin(2 * np.pi * 440 * t) * 0.3).astype("float32")
+    buf = io.BytesIO()
+    with av.open(buf, "w", format="mp3") as out:
+        stream = out.add_stream("libmp3lame", rate=16000, layout="mono")
+        frame = av.AudioFrame.from_ndarray(x[None], format="flt", layout="mono")
+        frame.sample_rate = 16000
+        out.mux(stream.encode(frame))
+        out.mux(stream.encode(None))
+    return buf.getvalue() + b",".join(str(i).encode() for i in range(4000))
+
+
+def test_unreadable_data_is_skipped_and_reported(client, monkeypatch):
+    r = upload(client, mp3_with_junk_tail(), "junk.mp3")
+    assert r.status_code == 202, r.text
+    assert finish(client, r.json()["job_ids"][0])["status"] == "done"
+    rec = client.get(f"/api/recordings/{r.json()['recording_id']}").json()
+    assert "ข้ามข้อมูล" in rec["note"] and 5.5 < rec["duration_s"] < 6.6, rec["note"]
+    monkeypatch.setattr(audio, "MIN_DECODED", 2.0)  # the same file counts as badly damaged under an impossible threshold
+    bad = upload(client, mp3_with_junk_tail(), "junk.mp3")
+    assert bad.status_code == 400 and "เสียหายมาก" in bad.json()["detail"], bad.text
 
 
 def test_engine_failure_is_reported_on_the_job(client, monkeypatch):

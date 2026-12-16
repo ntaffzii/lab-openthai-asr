@@ -58,6 +58,8 @@ def init():
         con.execute("PRAGMA journal_mode=WAL")
         if con.execute("PRAGMA user_version").fetchone()[0] == 0:
             con.executescript(SCHEMA + "PRAGMA user_version=1;")
+        if con.execute("PRAGMA user_version").fetchone()[0] == 1:  # v2: what was wrong with the uploaded file, if anything
+            con.executescript("ALTER TABLE recordings ADD COLUMN note TEXT; PRAGMA user_version=2;")
         # a restart interrupted the running job: start it again from the first piece
         con.execute("UPDATE jobs SET status='queued', pieces_done=0 WHERE status='running'")
 
@@ -71,11 +73,14 @@ def wav_path(rid: str) -> Path:
     return DATA / "tmp" / f"{rid}.wav"
 
 
-def add_recording(rid: str, title: str, source_name: str, duration_s: float, peaks: list, model: str, options: dict) -> str:
+def add_recording(
+    rid: str, title: str, source_name: str, duration_s: float, peaks: list, model: str, options: dict, note: str | None = None
+) -> str:
     jid = new_id()
     with db() as con:
         con.execute(
-            "INSERT INTO recordings VALUES (?,?,?,?,?,?)", (rid, title, source_name, duration_s, json.dumps(peaks), now())
+            "INSERT INTO recordings(id, title, source_name, duration_s, peaks_json, created_at, note) VALUES (?,?,?,?,?,?,?)",
+            (rid, title, source_name, duration_s, json.dumps(peaks), now(), note),
         )
         con.execute(
             "INSERT INTO jobs(id, recording_id, model, options_json, status, created_at, updated_at) VALUES (?,?,?,?,'queued',?,?)",
@@ -132,7 +137,7 @@ def save_transcript(job_row: dict, cuts: list, sentences: list, model_s: float, 
 def recordings(limit: int = 50) -> list:
     with db() as con:
         rows = [dict(r) for r in con.execute(
-            "SELECT id, title, duration_s, created_at FROM recordings ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,))]
+            "SELECT id, title, duration_s, created_at, note FROM recordings ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,))]
         for r in rows:
             r["jobs"] = [dict(j) for j in con.execute(
                 "SELECT id, model, status, pieces_done, pieces_total, error, transcript_id FROM jobs "

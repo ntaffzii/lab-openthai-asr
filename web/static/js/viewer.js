@@ -63,7 +63,7 @@
     }
     render(t);
     $('#meta').textContent = `${clock(rec.duration_s)} · ${t.options.head.toUpperCase()}${t.options.int8 ? ' int8' : ''} · ถอดใช้ ${t.elapsed_total_s.toFixed(1)} วินาที`
-      + (t.segments.length ? '' : ' · โมเดลไม่ได้ยินคำพูดในไฟล์นี้');
+      + (t.segments.length ? '' : ' · โมเดลไม่ได้ยินคำพูดในไฟล์นี้') + (rec.note ? ` · ${rec.note}` : '');
     update();
   }
 

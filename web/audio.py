@@ -1,12 +1,15 @@
 """Decode any upload to 16 kHz mono, keep a compressed copy, cut long audio at pauses."""
 
 import io
+import logging
 import wave
 
 import av
 import numpy as np
 
+log = logging.getLogger("audio")
 SR = 16000
+MIN_DECODED = 0.95  # refuse a damaged file when less than this share of its audio could be read
 MAX_SECONDS = 7200  # 2 hours (AGENTS.md hard constraint 7)
 PIECE_S = 28.0  # measured on a 12 min file: 28 s gave CER 7.23 at 75x, 295 s gave 8.80 at 28x and 3.5 GB in the engine
 
@@ -19,34 +22,62 @@ class TooLong(Exception):
     pass
 
 
-def decode(path: str) -> np.ndarray:
-    """float32 mono 16 kHz. Length is checked from the container first, then recounted while decoding."""
+def decode(path: str) -> tuple[np.ndarray, int]:
+    """(float32 mono 16 kHz, number of unreadable packets skipped).
+
+    Like ordinary players, a packet the decoder rejects is skipped (recorder apps often append non-audio data to MP3s).
+    The file is refused only if skipping lost a noticeable part of it. Length is checked from the container first, then
+    recounted while decoding.
+    """
     try:
         container = av.open(path)
     except Exception as e:
-        raise NotAudio(f"เปิดไฟล์ไม่ได้: {e}") from e
+        log.warning("cannot open %s: %s", path, e)
+        raise NotAudio("เปิดไฟล์ไม่ได้ ไฟล์อาจเสียหายหรือไม่ใช่ไฟล์เสียง") from e
     with container:
         if not container.streams.audio:
             raise NotAudio("ไฟล์นี้ไม่มีเสียง")
-        if container.duration and container.duration / av.time_base > MAX_SECONDS + 1:
+        expected = container.duration / av.time_base if container.duration else None
+        if expected and expected > MAX_SECONDS * 1.01 + 1:
             raise TooLong
         resampler = av.AudioResampler(format="flt", layout="mono", rate=SR)
-        chunks, n = [], 0
+        chunks, n, skipped, good = [], 0, 0, 0
+        first_t = end_t = None  # time span covered by the packets that did decode
         try:
-            for frame in container.decode(container.streams.audio[0]):
-                for out in resampler.resample(frame):
-                    chunks.append(out.to_ndarray().reshape(-1))
-                    n += len(chunks[-1])
+            for packet in container.demux(container.streams.audio[0]):
+                try:
+                    frames = packet.decode()
+                except av.error.FFmpegError as e:
+                    skipped += 1
+                    log.warning("skipped unreadable packet (%s bytes): %s", packet.size, e)
+                    continue
+                if frames:
+                    good += 1
+                    if packet.pts is not None:
+                        t = float(packet.pts * packet.time_base)
+                        first_t = t if first_t is None else first_t
+                        end_t = t + sum(fr.samples / fr.sample_rate for fr in frames)
+                for frame in frames:
+                    for out in resampler.resample(frame):
+                        chunks.append(out.to_ndarray().reshape(-1))
+                        n += len(chunks[-1])
                 if n > MAX_SECONDS * SR:
                     raise TooLong
+        except av.error.FFmpegError as e:  # the container itself breaks off: keep what was read, judged below
+            skipped += 1
+            log.warning("stopped reading %s: %s", path, e)
+        if chunks:
             chunks.extend(out.to_ndarray().reshape(-1) for out in resampler.resample(None))
-        except TooLong:
-            raise
-        except Exception as e:
-            raise NotAudio(f"ถอดรหัสเสียงไม่สำเร็จ: {e}") from e
     if not chunks:
-        raise NotAudio("ไฟล์นี้ไม่มีเสียง")
-    return np.concatenate(chunks).astype("float32")
+        raise NotAudio("อ่านเสียงในไฟล์นี้ไม่ได้เลย ไฟล์อาจเสียหาย")
+    x = np.concatenate(chunks).astype("float32")
+    if skipped:
+        # Not judged against the container duration: that is estimated from the file size, so junk bytes inflate it.
+        # Holes in the middle show up as audio shorter than the time span; an unreadable tail as many bad packets.
+        span = (end_t - first_t) if end_t is not None else len(x) / SR
+        if len(x) / SR < span * MIN_DECODED or skipped > (good + skipped) * (1 - MIN_DECODED):
+            raise NotAudio(f"ไฟล์เสียหายมาก อ่านเสียงได้เพียง {len(x) / SR / 60:.1f} นาที")
+    return x, skipped
 
 
 def save_opus(x: np.ndarray, path: str):

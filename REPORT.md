@@ -123,7 +123,7 @@ Whisper ของ Typhoon (int8 บน CPU, วัดแค่ 8 คลิป): 
 
 ## ที่ยังไม่ได้ทดสอบ
 
-- ไฟล์ยาว 1–2 ชั่วโมง และเสียงบรรยายจริง
+- ไฟล์ยาว 2 ชั่วโมง
 - ความเร็วแบบเต็มรูปแบบบนเครื่องว่าง: จำนวน threads, RAM สูงสุด, Docker เทียบ native (Phase 4)
 - GigaSpeech2, gigaspeech2-typhoon, LOTUSDIS (ไมค์ใกล้/ไกล), ไฟล์งานจริงของผู้ใช้
 - CER ของ Typhoon Whisper ทั้ง 3 ตัว และ Typhoon API

@@ -42,7 +42,7 @@ def engine_transcribe(model: str, wav: bytes, options: dict) -> dict:
 def read_audio(rid: str) -> np.ndarray:
     path = store.wav_path(rid)
     if not path.exists():
-        return audio.decode(str(store.audio_path(rid)))
+        return audio.decode(str(store.audio_path(rid)))[0]
     with wave.open(str(path), "rb") as w:
         return np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype("float32") / 32767
 
