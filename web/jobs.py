@@ -77,7 +77,9 @@ def read_audio(rid: str) -> np.ndarray:
     if not path.exists():
         return audio.decode(str(store.audio_path(rid)))[0]
     with wave.open(str(path), "rb") as w:
-        return np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype("float32") / 32767
+        x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype("float32")
+    x /= 32767
+    return x
 
 
 def running(jid: str) -> bool:

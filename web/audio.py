@@ -70,7 +70,8 @@ def decode(path: str) -> tuple[np.ndarray, int]:
             chunks.extend(out.to_ndarray().reshape(-1) for out in resampler.resample(None))
     if not chunks:
         raise NotAudio("อ่านเสียงในไฟล์นี้ไม่ได้เลย ไฟล์อาจเสียหาย")
-    x = np.concatenate(chunks).astype("float32")
+    x = np.concatenate(chunks).astype("float32", copy=False)  # 2 h is 460 MB: do not keep extra copies
+    chunks.clear()
     if skipped:
         # Not judged against the container duration: that is estimated from the file size, so junk bytes inflate it.
         # Holes in the middle show up as audio shorter than the time span; an unreadable tail as many bad packets.
@@ -93,13 +94,19 @@ def save_opus(x: np.ndarray, path: str):
         out.mux(stream.encode(None))
 
 
-def wav_bytes(x: np.ndarray) -> bytes:
-    buf = io.BytesIO()
-    with wave.open(buf, "wb") as w:
+def write_wav(dest, x: np.ndarray):
+    """16-bit mono WAV to a path or file object, one minute at a time so a long file is not duplicated in memory."""
+    with wave.open(dest if hasattr(dest, "write") else str(dest), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(SR)
-        w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
+        for i in range(0, len(x), 60 * SR):
+            w.writeframes((np.clip(x[i : i + 60 * SR], -1, 1) * 32767).astype("<i2").tobytes())
+
+
+def wav_bytes(x: np.ndarray) -> bytes:
+    buf = io.BytesIO()
+    write_wav(buf, x)
     return buf.getvalue()
 
 

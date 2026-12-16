@@ -1,0 +1,52 @@
+{
+ "run_date": "2026-12-16",
+ "source": "bench/long_audio.py: 587 FLEURS th_th test clips joined with 1 s of silence, 119.5 min, uploaded through the web app",
+ "machine": "Ryzen 7 5700X, Docker Desktop, 8 threads, other containers running",
+ "over_limit": {
+  "minutes": 121.0,
+  "http": 413,
+  "seconds": 9.3,
+  "records_left": 0
+ },
+ "upload_and_decode_s": 59.2,
+ "models": {
+  "openthai-edge": {
+   "job_s": 107.9,
+   "model_s": 88.6,
+   "cer": 7.66,
+   "cer_same_clips_one_at_a_time": 7.52,
+   "cer_by_half_hour": [
+    8.2,
+    7.57,
+    7.73,
+    8.17
+   ],
+   "start_median_s": 0.261,
+   "start_p90_s": 0.898,
+   "sentences": 1373,
+   "engine_peak_gb": 0.76
+  },
+  "typhoon-asr-edge": {
+   "job_s": 160.6,
+   "model_s": 114.4,
+   "cer": 8.6,
+   "cer_same_clips_one_at_a_time": 8.28,
+   "cer_by_half_hour": [
+    9.05,
+    8.22,
+    8.0,
+    9.17
+   ],
+   "start_median_s": 0.28,
+   "start_p90_s": 0.848,
+   "sentences": 1201,
+   "engine_peak_gb": 0.92
+  }
+ },
+ "web_memory": {
+  "container_peak_gb_before_fix": 2.34,
+  "limit_gb": 3,
+  "process_peak_gb_before_fix": 1.97,
+  "process_peak_gb_after_fix": 1.04
+ }
+}
