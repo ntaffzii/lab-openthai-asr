@@ -1,0 +1,95 @@
+{
+ "run_date": "2026-12-16",
+ "source": "300 FLEURS th_th test clips, seed 0 (bench/perturb.py)",
+ "systems": {
+  "openthai": "ONNX TDT fp32",
+  "typhoon_edge": "NeMo TDT fp32"
+ },
+ "scorer": "bench/score.py",
+ "rows": [
+  {
+   "condition": "clean",
+   "label": "เสียงปกติ",
+   "clips": 300,
+   "openthai": 7.044,
+   "typhoon_edge": 8.271,
+   "typhoon_minus_openthai": 1.226,
+   "ci95": [
+    0.827,
+    1.634
+   ]
+  },
+  {
+   "condition": "white_snr20",
+   "label": "noise 20 dB",
+   "clips": 300,
+   "openthai": 7.518,
+   "typhoon_edge": 8.891,
+   "typhoon_minus_openthai": 1.373,
+   "ci95": [
+    0.947,
+    1.818
+   ]
+  },
+  {
+   "condition": "white_snr10",
+   "label": "noise 10 dB",
+   "clips": 300,
+   "openthai": 10.524,
+   "typhoon_edge": 12.672,
+   "typhoon_minus_openthai": 2.148,
+   "ci95": [
+    1.603,
+    2.705
+   ]
+  },
+  {
+   "condition": "white_snr5",
+   "label": "noise 5 dB",
+   "clips": 300,
+   "openthai": 16.3,
+   "typhoon_edge": 18.639,
+   "typhoon_minus_openthai": 2.339,
+   "ci95": [
+    1.648,
+    3.085
+   ]
+  },
+  {
+   "condition": "babble_snr10",
+   "label": "คนพูดแทรก 10 dB",
+   "clips": 300,
+   "openthai": 16.342,
+   "typhoon_edge": 17.551,
+   "typhoon_minus_openthai": 1.21,
+   "ci95": [
+    0.484,
+    1.959
+   ]
+  },
+  {
+   "condition": "phone_8k",
+   "label": "โทรศัพท์ 8 kHz",
+   "clips": 300,
+   "openthai": 7.249,
+   "typhoon_edge": 8.799,
+   "typhoon_minus_openthai": 1.55,
+   "ci95": [
+    1.152,
+    1.97
+   ]
+  },
+  {
+   "condition": "volume_minus20db",
+   "label": "เสียงเบา -20 dB",
+   "clips": 300,
+   "openthai": 7.496,
+   "typhoon_edge": 9.057,
+   "typhoon_minus_openthai": 1.561,
+   "ci95": [
+    1.111,
+    2.034
+   ]
+  }
+ ]
+}
