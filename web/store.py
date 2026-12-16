@@ -1,0 +1,198 @@
+"""SQLite storage (stdlib sqlite3, no ORM) and transcript export. The DB lives on a Docker named volume."""
+
+import json
+import os
+import sqlite3
+import uuid
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+
+DATA = Path(os.getenv("DATA_DIR", "/data"))
+
+SCHEMA = """
+CREATE TABLE recordings(
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, source_name TEXT, duration_s REAL NOT NULL,
+  peaks_json TEXT, created_at TEXT NOT NULL);
+CREATE TABLE transcripts(
+  id TEXT PRIMARY KEY, recording_id TEXT NOT NULL REFERENCES recordings ON DELETE CASCADE,
+  model TEXT NOT NULL, options_json TEXT, cuts_json TEXT,
+  elapsed_model_s REAL, elapsed_total_s REAL, created_at TEXT NOT NULL);
+CREATE TABLE segments(
+  transcript_id TEXT NOT NULL REFERENCES transcripts ON DELETE CASCADE, idx INTEGER NOT NULL,
+  start_s REAL NOT NULL, end_s REAL NOT NULL, text TEXT NOT NULL, words_json TEXT,
+  PRIMARY KEY (transcript_id, idx));
+CREATE TABLE jobs(
+  id TEXT PRIMARY KEY, recording_id TEXT NOT NULL REFERENCES recordings ON DELETE CASCADE,
+  model TEXT NOT NULL, options_json TEXT,
+  status TEXT NOT NULL, pieces_done INTEGER DEFAULT 0, pieces_total INTEGER DEFAULT 0,
+  error TEXT, transcript_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+"""
+
+
+def now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def new_id() -> str:
+    return uuid.uuid4().hex
+
+
+@contextmanager
+def db():
+    """One short-lived connection per operation; commits on success, rolls back on error."""
+    con = sqlite3.connect(DATA / "lab.db", timeout=30)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys=ON")
+    try:
+        with con:
+            yield con
+    finally:
+        con.close()
+
+
+def init():
+    (DATA / "audio").mkdir(parents=True, exist_ok=True)
+    (DATA / "tmp").mkdir(parents=True, exist_ok=True)
+    with db() as con:
+        con.execute("PRAGMA journal_mode=WAL")
+        if con.execute("PRAGMA user_version").fetchone()[0] == 0:
+            con.executescript(SCHEMA + "PRAGMA user_version=1;")
+        # a restart interrupted the running job: start it again from the first piece
+        con.execute("UPDATE jobs SET status='queued', pieces_done=0 WHERE status='running'")
+
+
+def audio_path(rid: str) -> Path:
+    return DATA / "audio" / f"{rid}.ogg"
+
+
+def wav_path(rid: str) -> Path:
+    """Full-quality 16 kHz copy kept only while a job needs it."""
+    return DATA / "tmp" / f"{rid}.wav"
+
+
+def add_recording(rid: str, title: str, source_name: str, duration_s: float, peaks: list, model: str, options: dict) -> str:
+    jid = new_id()
+    with db() as con:
+        con.execute(
+            "INSERT INTO recordings VALUES (?,?,?,?,?,?)", (rid, title, source_name, duration_s, json.dumps(peaks), now())
+        )
+        con.execute(
+            "INSERT INTO jobs(id, recording_id, model, options_json, status, created_at, updated_at) VALUES (?,?,?,?,'queued',?,?)",
+            (jid, rid, model, json.dumps(options), now(), now()),
+        )
+    return jid
+
+
+def next_job() -> dict | None:
+    with db() as con:
+        row = con.execute("SELECT * FROM jobs WHERE status='queued' ORDER BY created_at, rowid LIMIT 1").fetchone()
+        if row:
+            con.execute("UPDATE jobs SET status='running', updated_at=? WHERE id=?", (now(), row["id"]))
+    return dict(row) if row else None
+
+
+def set_job(jid: str, **fields):
+    keys = ", ".join(f"{k}=?" for k in fields)  # keys come from this code, never from a request
+    with db() as con:
+        con.execute(f"UPDATE jobs SET {keys}, updated_at=? WHERE id=?", (*fields.values(), now(), jid))
+
+
+def job(jid: str) -> dict | None:
+    with db() as con:
+        row = con.execute("SELECT * FROM jobs WHERE id=?", (jid,)).fetchone()
+        if not row:
+            return None
+        out = dict(row)
+        if out["status"] == "queued":
+            out["position"] = con.execute(
+                "SELECT COUNT(*) FROM jobs WHERE status='queued' AND created_at <= ?", (out["created_at"],)
+            ).fetchone()[0]
+    return out
+
+
+def save_transcript(job_row: dict, cuts: list, sentences: list, model_s: float, total_s: float) -> str:
+    """Transcript, segments and job status in one transaction: a failure leaves no partial rows."""
+    tid = new_id()
+    with db() as con:
+        con.execute(
+            "INSERT INTO transcripts VALUES (?,?,?,?,?,?,?,?)",
+            (tid, job_row["recording_id"], job_row["model"], job_row["options_json"], json.dumps(cuts), model_s, total_s, now()),
+        )
+        con.executemany(
+            "INSERT INTO segments VALUES (?,?,?,?,?,?)",
+            [(tid, i, s["start"], s["end"], s["text"], json.dumps(s["words"], ensure_ascii=False)) for i, s in enumerate(sentences)],
+        )
+        con.execute(
+            "UPDATE jobs SET status='done', transcript_id=?, updated_at=? WHERE id=?", (tid, now(), job_row["id"])
+        )
+    return tid
+
+
+def recordings(limit: int = 50) -> list:
+    with db() as con:
+        rows = [dict(r) for r in con.execute(
+            "SELECT id, title, duration_s, created_at FROM recordings ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,))]
+        for r in rows:
+            r["jobs"] = [dict(j) for j in con.execute(
+                "SELECT id, model, status, pieces_done, pieces_total, error, transcript_id FROM jobs "
+                "WHERE recording_id=? ORDER BY created_at, rowid", (r["id"],))]
+    return rows
+
+
+def recording(rid: str) -> dict | None:
+    with db() as con:
+        row = con.execute("SELECT * FROM recordings WHERE id=?", (rid,)).fetchone()
+        if not row:
+            return None
+        out = dict(row)
+        out["peaks"] = json.loads(out.pop("peaks_json") or "[]")
+        out["jobs"] = [dict(j) for j in con.execute("SELECT * FROM jobs WHERE recording_id=? ORDER BY created_at, rowid", (rid,))]
+        out["transcripts"] = [transcript(t["id"], con) for t in con.execute(
+            "SELECT id FROM transcripts WHERE recording_id=? ORDER BY created_at, rowid", (rid,)).fetchall()]
+    return out
+
+
+def transcript(tid: str, con=None) -> dict | None:
+    if con is None:
+        with db() as own:
+            return transcript(tid, own)
+    row = con.execute("SELECT * FROM transcripts WHERE id=?", (tid,)).fetchone()
+    if not row:
+        return None
+    out = dict(row)
+    out["options"] = json.loads(out.pop("options_json") or "{}")
+    out["cuts"] = json.loads(out.pop("cuts_json") or "[]")
+    out["segments"] = [
+        dict(idx=s["idx"], start=s["start_s"], end=s["end_s"], text=s["text"], words=json.loads(s["words_json"] or "[]"))
+        for s in con.execute("SELECT * FROM segments WHERE transcript_id=? ORDER BY idx", (tid,))
+    ]
+    return out
+
+
+def delete_recording(rid: str) -> bool:
+    with db() as con:
+        found = con.execute("DELETE FROM recordings WHERE id=?", (rid,)).rowcount > 0
+    if found:
+        audio_path(rid).unlink(missing_ok=True)
+        wav_path(rid).unlink(missing_ok=True)
+    return found
+
+
+def stamp(seconds: float, sep: str = ",") -> str:
+    ms = round(seconds * 1000)
+    h, ms = divmod(ms, 3_600_000)
+    m, ms = divmod(ms, 60_000)
+    s, ms = divmod(ms, 1000)
+    return f"{h:02}:{m:02}:{s:02}{sep}{ms:03}"
+
+
+def export(t: dict, fmt: str, timestamps: bool = True) -> str:
+    segs = t["segments"]
+    if fmt == "srt":
+        return "".join(f"{i}\n{stamp(s['start'])} --> {stamp(s['end'])}\n{s['text']}\n\n" for i, s in enumerate(segs, 1))
+    if fmt == "vtt":
+        return "WEBVTT\n\n" + "".join(f"{stamp(s['start'], '.')} --> {stamp(s['end'], '.')}\n{s['text']}\n\n" for s in segs)
+    if fmt == "txt":
+        return "".join((f"[{stamp(s['start'])[:8]}] " if timestamps else "") + s["text"] + "\n" for s in segs)
+    return json.dumps(dict(model=t["model"], segments=segs), ensure_ascii=False, indent=1)

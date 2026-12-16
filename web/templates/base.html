@@ -11,14 +11,14 @@
   <link rel="stylesheet" href="/static/vendor/plex-thai/400.css">
   <link rel="stylesheet" href="/static/vendor/plex-thai/600.css">
   <link rel="stylesheet" href="/static/vendor/plex-mono/400.css">
-  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="{{ asset('css/app.css') }}">
   <link rel="icon" href="data:,">
 </head>
 <body class="bg-background text-foreground min-h-dvh font-sans">
   <header class="bg-card flex flex-wrap items-center gap-x-6 gap-y-1 border-b px-4 py-2 md:px-6">
     <strong class="font-semibold">lab-openthai-asr</strong>
     <nav class="flex flex-wrap gap-1" aria-label="หน้า">
-      {% for key, href, label in [('transcribe', '/', 'ถอดเสียง'), ('viewer', '/viewer', 'ดูข้อความ'), ('benchmark', '/benchmark', 'Benchmark')] %}
+      {% for key, href, label in [('transcribe', '/', 'ถอดเสียง'), ('benchmark', '/benchmark', 'Benchmark')] %}
       <a class="btn" data-variant="{{ 'secondary' if page == key else 'ghost' }}" href="{{ href }}" {% if page == key %}aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>

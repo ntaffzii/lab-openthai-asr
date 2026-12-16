@@ -1,59 +1,53 @@
 {% extends "base.html" %}
 {% block title %}ถอดเสียง{% endblock %}
 {% block content %}
-<div class="alert mb-6" role="status"><h2 data-title>ตัวอย่างหน้าตา</h2><section>ยังไม่ต่อระบบ: อัปโหลดและเริ่มถอดยังใช้ไม่ได้ ข้อมูลงานด้านขวาเป็นตัวอย่างสมมติ</section></div>
 <div class="grid gap-8 lg:grid-cols-[5fr_7fr]">
   <section aria-labelledby="h-upload" class="min-w-0">
     <h1 id="h-upload" class="text-2xl font-semibold">ถอดเสียง</h1>
     <p class="text-muted-foreground mb-4 text-sm">ไฟล์เสียงหรือวิดีโอ ยาวไม่เกิน 2 ชั่วโมง</p>
-    <div class="border-border bg-card flex flex-col items-center gap-3 rounded-lg border border-dashed px-4 py-8">
-      <p class="text-muted-foreground">ลากไฟล์มาวางที่นี่</p>
-      <div class="flex flex-wrap justify-center gap-2">
-        <button type="button" class="btn" data-variant="outline">{{ icon('upload') }} เลือกไฟล์</button>
-        <button type="button" class="btn" data-variant="outline">{{ icon('mic') }} อัดจากไมค์</button>
+    <form id="upload">
+      <div id="drop" class="border-border bg-card flex flex-col items-center gap-3 rounded-lg border border-dashed px-4 py-8">
+        <p id="picked" class="text-muted-foreground max-w-full text-center break-words">ลากไฟล์มาวางที่นี่</p>
+        <input type="file" id="file" class="sr-only" accept="audio/*,video/*" tabindex="-1">
+        <button type="button" class="btn" data-variant="outline" id="choose">{{ icon('upload') }} เลือกไฟล์</button>
       </div>
-    </div>
-    <h2 class="mt-6 mb-2 font-semibold">โมเดล</h2>
-    <div class="table-container"><table class="table">
-      <thead><tr><th><span class="sr-only">เลือก</span></th><th>โมเดล</th><th class="text-end">ใช้เวลาประมาณ</th></tr></thead>
-      <tbody>
-        {% for name, color, eta, tag in [
-          ('OpenThai Edge', '--model-openthai', 'ไม่ถึง 1 นาที', 'แนะนำ'), ('Typhoon ASR Edge', '--model-typhoon', 'ไม่ถึง 1 นาที', ''),
-          ('Typhoon Whisper Turbo', '', 'ราว 25 นาที', ''), ('Typhoon Whisper Large-v3', '', 'ราว 1 ชม. 40 นาที', ''), ('Typhoon Isan Whisper', '', 'ราว 1 ชม.', 'อีสาน')] %}
-        <tr>
-          <td><input type="checkbox" class="input" aria-label="{{ name }}" {% if loop.first %}checked{% endif %}></td>
-          <td class="whitespace-normal">{% if color %}<span class="me-2 inline-block size-2.5 rounded-xs" style="background: var({{ color }})"></span>{% endif %}{{ name }}
-            {% if tag %}<span class="badge ms-1" data-variant="outline">{{ tag }}</span>{% endif %}</td>
-          <td class="text-end whitespace-normal">{{ eta }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
-    <button type="button" class="btn mt-4" disabled>เริ่มถอดเสียง</button>
+      <h2 class="mt-6 mb-2 font-semibold">โมเดล</h2>
+      <ul class="divide-y text-sm">
+        <li class="flex items-center gap-2 py-2"><input type="checkbox" class="input" checked disabled aria-label="OpenThai Edge">
+          <span class="inline-block size-2.5 rounded-xs" style="background: var(--model-openthai)"></span><span class="flex-1">OpenThai Edge</span></li>
+        <li class="text-muted-foreground flex items-center gap-2 py-2"><input type="checkbox" class="input" disabled aria-label="โมเดลอื่น">
+          <span class="flex-1">Typhoon ASR Edge และ Whisper</span><span class="badge" data-variant="outline">ชิ้นที่ 2</span></li>
+      </ul>
+      <details class="my-3 text-sm">
+        <summary class="text-muted-foreground cursor-pointer">ตัวเลือกขั้นสูง</summary>
+        <div class="mt-2 flex flex-wrap items-center gap-4">
+          <label>หัวถอดความ <select name="head" class="bg-card rounded-md border px-2 py-1"><option value="tdt">TDT (แม่นกว่า)</option><option value="ctc">CTC (เร็วกว่า)</option></select></label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="int8" class="input" value="true"> int8</label>
+        </div>
+      </details>
+      <button type="submit" class="btn mt-2" id="start" disabled>เริ่มถอดเสียง</button>
+      <div id="uploading" class="mt-3" hidden>
+        <div class="bg-muted h-1.5 overflow-hidden rounded-full" role="progressbar" aria-label="ความคืบหน้าการอัปโหลด" aria-valuemin="0" aria-valuemax="100"><div class="bg-primary h-full w-0"></div></div>
+        <p class="text-muted-foreground mt-1 text-sm"></p>
+      </div>
+      <p id="error" class="text-destructive mt-3 text-sm" role="alert"></p>
+    </form>
   </section>
 
   <section aria-labelledby="h-jobs" class="min-w-0">
-    <h2 id="h-jobs" class="mb-2 font-semibold">งาน</h2>
-    <ul class="divide-y">
-      <li class="flex flex-wrap items-center gap-3 py-3">
-        <div class="min-w-0 flex-1"><p class="truncate font-semibold">ประชุมทีม.m4a</p>
-          <p class="text-muted-foreground flex items-center gap-1.5 text-sm [&_svg]:size-4">{{ icon('circle-check') }} OpenThai Edge · เสร็จ ใช้ 41 วินาที</p></div>
-        <a class="btn" data-variant="outline" data-size="sm" href="/viewer">ดูข้อความ</a>
-      </li>
-      <li class="py-3">
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="min-w-0 flex-1"><p class="truncate font-semibold">ประชุมทีม.m4a</p>
-            <p class="text-muted-foreground flex items-center gap-1.5 text-sm [&_svg]:size-4">{{ icon('loader-circle') }} Typhoon Whisper Turbo · ชิ้น 41 จาก 118 · เหลือราว 16 นาที</p></div>
-          <button type="button" class="btn" data-variant="outline" data-size="sm">ยกเลิก</button>
-        </div>
-        <div class="bg-muted mt-2 h-1.5 overflow-hidden rounded-full" role="progressbar" aria-label="ความคืบหน้า" aria-valuenow="35" aria-valuemin="0" aria-valuemax="100"><div class="bg-primary h-full" style="width: 35%"></div></div>
-      </li>
-      <li class="flex flex-wrap items-center gap-3 py-3">
-        <div class="min-w-0 flex-1"><p class="truncate font-semibold">สัมภาษณ์.wav</p>
-          <p class="text-muted-foreground flex items-center gap-1.5 text-sm [&_svg]:size-4">{{ icon('clock') }} OpenThai Edge · อยู่ในคิว อันดับ 1</p></div>
-        <button type="button" class="btn" data-variant="outline" data-size="sm">ยกเลิก</button>
-      </li>
-    </ul>
+    <h2 id="h-jobs" class="mb-2 font-semibold">งานล่าสุด</h2>
+    <ul id="jobs" class="divide-y" aria-live="polite"></ul>
+    <p id="empty" class="text-muted-foreground text-sm" hidden>ยังไม่มีงาน เลือกไฟล์แล้วกดเริ่มถอดเสียง</p>
   </section>
 </div>
+
+<dialog id="confirm" class="bg-card text-card-foreground border-border m-auto max-w-sm rounded-xl border p-6 backdrop:bg-black/50">
+  <h2 class="font-semibold">ลบรายการนี้?</h2>
+  <p class="text-muted-foreground mt-1 text-sm break-words"></p>
+  <form method="dialog" class="mt-4 flex justify-end gap-2">
+    <button class="btn" data-variant="outline" value="no">ไม่ลบ</button>
+    <button class="btn" data-variant="destructive" value="yes">ลบ</button>
+  </form>
+</dialog>
 {% endblock %}
+{% block scripts %}<script src="{{ asset('js/transcribe.js') }}"></script>{% endblock %}

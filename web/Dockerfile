@@ -11,9 +11,9 @@ RUN mkdir -p vendor && cp -r /assets/basecoat vendor/basecoat \
 FROM python:3.12-slim
 RUN pip install --no-cache-dir uv
 ENV UV_HTTP_TIMEOUT=600 UV_LINK_MODE=copy
-RUN uv pip install --system --no-cache fastapi "uvicorn[standard]" jinja2
+RUN uv pip install --system --no-cache fastapi "uvicorn[standard]" jinja2 python-multipart av numpy httpx pythainlp
 WORKDIR /app
-COPY app.py ./
+COPY *.py ./
 COPY templates ./templates
 COPY static ./static
 COPY --from=assets /build/static/css/app.css ./static/css/app.css

@@ -95,6 +95,8 @@ stateDiagram-v2
 **SSE `/api/jobs/{id}/events`** (event: data JSON)
 - `queued` `{position}` · `progress` `{pieces_done, pieces_total, segments: [{idx, start_s, end_s, text}]}` · `done` `{transcript_id, elapsed_model_s, elapsed_total_s, x_realtime}` · `error` `{message}` · `cancelled` `{}`
 
+**engine-onnx** ส่ง `tokens` (ชิ้นคำพร้อมเวลา) แล้ว web รวมเป็นคำ/ประโยคใน `web/segment.py`
+
 **engine `POST /transcribe`** → `{"text": "...", "words": [["สวัสดี", 0.32, 0.88, 0.97], ...], "model_seconds": 1.8}` (Typhoon API adapter: `words = []`)
 
 **export JSON** `{recording, model|"reference", segments: [{start_s, end_s, text, words: [[...]]}]}`

@@ -56,8 +56,13 @@
   --font-mono: "IBM Plex Mono", "Cascadia Mono", monospace;
 }
 
+/* [hidden] must win over utility classes such as .btn's inline-flex */
+[hidden] { display: none !important; }
+
 @layer components {
-  .reading { line-height: 1.85; }
+  .reading { line-height: 1.85; font-size: var(--reading-size, 18px); }
+  .match { box-shadow: inset 3px 0 0 var(--primary); }
+  [aria-pressed='true'].size { background: var(--muted); }
   .playing { background: var(--playing); }
   .now-word { text-decoration: underline 2px var(--primary); text-underline-offset: 6px; }
 }

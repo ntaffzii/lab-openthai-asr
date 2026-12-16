@@ -2,7 +2,7 @@
 
 POST /transcribe  multipart: file (WAV, 16 kHz mono, <= MAX_PIECE_S), model, options (JSON string)
   -> {"model": id, "text": str, "words": [[word, start_s, end_s, confidence|null], ...], "model_seconds": float,
-      "notes": [str]}   # times are relative to the start of the piece; web adds the piece offset
+      "tokens": [[piece, start_s, end_s, confidence], ...] (optional: sub-word pieces; web turns them into words), "notes": [str]}   # times are relative to the start of the piece; web adds the piece offset
 GET  /health      -> {"status": "ok", "models": {id: "not_loaded"|"loading"|"ready"|"error: ..."}}
 GET  /models      -> [{"id": ..., "repo": ..., "revision": ..., "options": {...}}]
 Engines never touch the database and never cut audio: web owns that.

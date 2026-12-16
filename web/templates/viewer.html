@@ -1,37 +1,41 @@
 {% extends "base.html" %}
-{% block title %}ดูข้อความ{% endblock %}
+{% block title %}{{ title }}{% endblock %}
 {% block content %}
-<div class="mx-auto max-w-[42em] pb-40">
-  <div class="alert mb-6" role="status"><h2 data-title>ตัวอย่างหน้าตา</h2><section>ข้อความและเวลาเป็นตัวอย่างสมมติ ยังเล่นเสียงไม่ได้</section></div>
-  <h1 class="text-2xl font-semibold">ประชุมทีม.m4a</h1>
-  <p class="text-muted-foreground mb-4 text-sm">57:12 · ถอดด้วย OpenThai Edge</p>
-  <div class="mb-4 flex flex-wrap items-center gap-2">
-    <label class="relative min-w-0 flex-1"><span class="sr-only">ค้นหาในข้อความ</span><input type="search" class="input w-full" placeholder="ค้นหาในข้อความ"></label>
-    <button type="button" class="btn" data-variant="outline">{{ icon('download') }} ส่งออก SRT</button>
+<div class="mx-auto max-w-[42em] pb-44" id="viewer" data-rid="{{ rid }}">
+  <h1 class="text-2xl font-semibold break-words">{{ title }}</h1>
+  <p id="meta" class="text-muted-foreground mb-4 text-sm" aria-live="polite">กำลังโหลด</p>
+  <div class="mb-3 flex flex-wrap items-center gap-2">
+    <label class="min-w-0 flex-1"><span class="sr-only">ค้นหาในข้อความ</span><input type="search" id="search" class="input w-full" placeholder="ค้นหาในข้อความ (Enter ไปจุดถัดไป)"></label>
+    <span id="found" class="text-muted-foreground text-sm" aria-live="polite"></span>
   </div>
-  <ol class="space-y-1">
-    {% for time, text, playing in [
-      ('00:00:02', 'สวัสดีครับทุกคน วันนี้เราจะคุยกันเรื่องแผนงานของเดือนหน้า', false),
-      ('00:00:09', 'เรื่องแรกคือระบบถอดเสียงที่เราทดสอบกันอยู่', false),
-      ('00:00:15', 'ผลทดสอบบนชุดข้อมูลภาษาไทยออกมาแล้ว', true),
-      ('00:00:24', 'เรื่องที่สองคือหน้าเว็บ ซึ่งต้องอ่านง่ายและไม่ลายตา', false),
-      ('00:00:33', 'ใครมีความเห็นเพิ่มเติมก็เสนอได้เลยนะครับ', false)] %}
-    <li class="group grid gap-x-3 rounded-lg px-2 py-2 sm:grid-cols-[5.5rem_1fr_auto] {% if playing %}playing{% endif %}" {% if playing %}aria-current="true"{% endif %}>
-      <button type="button" class="text-muted-foreground justify-self-start font-mono text-xs leading-8 tabular-nums" aria-label="ไปที่ {{ time }}">{{ time }}</button>
-      <p class="reading text-lg">{{ text }}</p>
-      <button type="button" class="btn justify-self-start opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100" data-variant="ghost" data-size="sm">{{ icon('pencil') }} แก้ไข</button>
-    </li>
-    {% endfor %}
-  </ol>
+  <div class="mb-4 flex flex-wrap items-center gap-2 text-sm">
+    <span class="text-muted-foreground">ส่งออก</span>
+    {% for f in ['srt', 'vtt', 'txt', 'json'] %}<a class="btn export" data-variant="outline" data-size="sm" data-format="{{ f }}" aria-disabled="true">{{ f|upper }}</a>{% endfor %}
+    <span class="flex-1"></span>
+    <span class="text-muted-foreground">ตัวอักษร</span>
+    {% for size, label in [(16, 'เล็ก'), (18, 'กลาง'), (21, 'ใหญ่')] %}<button type="button" class="btn size" data-variant="ghost" data-size="sm" data-px="{{ size }}" aria-pressed="false">{{ label }}</button>{% endfor %}
+  </div>
+  <label class="text-muted-foreground mb-3 flex items-center gap-2 text-sm"><input type="checkbox" class="input" id="follow" checked> เลื่อนตามเสียง</label>
+  <ol id="segments" class="space-y-1"></ol>
 </div>
-<div class="bg-card fixed inset-x-0 bottom-0 border-t px-4 py-2">
-  <div class="mx-auto flex max-w-[42em] flex-wrap items-center gap-2">
-    <button type="button" class="btn" data-variant="outline" data-size="icon" aria-label="ย้อน 5 วินาที">{{ icon('rotate-ccw') }}</button>
-    <button type="button" class="btn" data-size="icon" aria-label="เล่น">{{ icon('play') }}</button>
-    <button type="button" class="btn" data-variant="outline" data-size="icon" aria-label="ข้าม 5 วินาที">{{ icon('rotate-cw') }}</button>
-    <span class="font-mono text-sm tabular-nums">00:00:17 / 00:57:12</span>
-    <div class="bg-muted h-1.5 min-w-24 flex-1 overflow-hidden rounded-full"><div class="bg-primary h-full" style="width: 8%"></div></div>
-    <label class="text-sm">ความเร็ว <select class="bg-card rounded-md border px-1 py-1"><option>0.75x</option><option selected>1x</option><option>1.5x</option><option>2x</option></select></label>
+<button type="button" id="back" class="btn fixed right-4 bottom-32 z-20 shadow-md" hidden>กลับไปตำแหน่งที่เล่น</button>
+<div class="bg-card fixed inset-x-0 bottom-0 z-20 border-t px-4 py-2" style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom))">
+  <div class="mx-auto max-w-[42em]">
+    <div class="relative h-10">
+      <canvas id="wave" class="h-full w-full" aria-hidden="true"></canvas>
+      <input type="range" id="seek" class="peer absolute inset-0 h-full w-full cursor-pointer opacity-0" min="0" max="1" step="0.1" value="0" aria-label="ตำแหน่งเสียง">
+      <span class="peer-focus-visible:ring-ring pointer-events-none absolute inset-0 rounded-sm peer-focus-visible:ring-2"></span>
+    </div>
+    <div class="mt-1 flex flex-wrap items-center gap-2">
+      <button type="button" class="btn" data-variant="outline" data-size="icon" id="rew" aria-label="ย้อน 5 วินาที" title="ย้อน 5 วินาที (J)">{{ icon('rotate-ccw') }}</button>
+      <button type="button" class="btn" data-size="icon" id="play" aria-label="เล่น" title="เล่น/หยุด (Space)"><span class="on">{{ icon('play') }}</span><span class="off" hidden>{{ icon('pause') }}</span></button>
+      <button type="button" class="btn" data-variant="outline" data-size="icon" id="fwd" aria-label="ข้าม 5 วินาที" title="ข้าม 5 วินาที (L)">{{ icon('rotate-cw') }}</button>
+      <span id="clock" class="font-mono text-sm tabular-nums">00:00:00 / 00:00:00</span>
+      <span class="flex-1"></span>
+      <label class="text-sm">ความเร็ว <select id="rate" class="bg-card rounded-md border px-1 py-1"><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></label>
+    </div>
   </div>
+  <audio id="audio" preload="metadata" src="/api/recordings/{{ rid }}/audio"></audio>
 </div>
 {% endblock %}
+{% block scripts %}<script src="{{ asset('js/viewer.js') }}"></script>{% endblock %}

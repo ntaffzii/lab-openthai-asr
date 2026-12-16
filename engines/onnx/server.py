@@ -16,6 +16,7 @@ from typing import Literal
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from huggingface_hub import snapshot_download
 
+from asr import transcribe_timed
 from common import parse_options, read_piece
 
 REPO = "iapp/OpenThai2.1-ASR-Edge-20261205"
@@ -104,12 +105,6 @@ def transcribe(file: UploadFile = File(...), model: Literal["openthai-edge"] = F
         except Exception as e:
             raise HTTPException(503, f"model failed to load: {e}")
         t0 = time.perf_counter()
-        text = asr.transcribe(audio)
+        text, tokens = transcribe_timed(asr, audio) if opts.get("timestamps", True) else (asr.transcribe(audio), [])
         dt = time.perf_counter() - t0
-    return dict(
-        model=MODEL_ID,
-        text=text,
-        words=[],
-        model_seconds=round(dt, 4),
-        notes=["word timestamps not implemented in engine-onnx yet (Phase 6c)"],
-    )
+    return dict(model=MODEL_ID, text=text, words=[], tokens=tokens, model_seconds=round(dt, 4), notes=[])

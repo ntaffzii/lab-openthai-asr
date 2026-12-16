@@ -41,7 +41,7 @@ flowchart LR
 **หลักการ**
 - `web` เป็นผู้เดียวที่ถอดรหัส/ตัดเสียงและเขียน DB; engine ไม่มี state นอกจากโมเดลที่โหลดไว้
 - **สัญญา engine เดียวกันทุกตัว:** `POST /transcribe` (multipart: WAV 16 kHz mono ≤ 300 s + `model` + `options`) → `{text, words: [[คำ, start, end, conf|null]], model_seconds}`; `GET /health` (`ready|loading|error`); `GET /models`
-- ตัดชิ้นตามช่วงเงียบ (`split_at_pauses` ของ iApp: หน้าต่าง 25 ms, hop 10 ms, เงียบ ≥ 0.25 s): OpenThai/Typhoon ASR Edge ≤ 300 s, Whisper และ Typhoon API ≤ 28 s
+- ตัดชิ้นตามช่วงเงียบ (`split_at_pauses` ของ iApp: หน้าต่าง 25 ms, hop 10 ms, เงียบ ≥ 0.25 s): ≤ 28 s ทุก engine (OpenThai วัดแล้วแม่นและเร็วกว่าชิ้นยาว; engine รับได้ถึง 300 s)
 - ทำทีละ job ทั้งระบบเพื่อไม่ให้ CPU แย่งกัน (ความเร็วที่วัดจึงเชื่อถือได้); Typhoon API ขนาน ≤ 4 ชิ้นและเคารพ 100 req/นาที
 - โมเดลโหลด lazy ใน engine แล้วค้างไว้; `/health` บอก `loading` ให้ UI แสดงสถานะ
 - เฉพาะ `web` เปิดพอร์ต (`127.0.0.1:8100`); engine อยู่ในเครือข่ายภายใน

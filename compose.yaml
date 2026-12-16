@@ -24,7 +24,7 @@ services:
       context: ./engines
       dockerfile: onnx/Dockerfile
     restart: unless-stopped
-    mem_limit: 2g
+    mem_limit: 3g
     environment:
       THREADS: "8"
     volumes:
@@ -55,11 +55,16 @@ services:
     build:
       context: ./web
     restart: unless-stopped
-    mem_limit: 2g
+    mem_limit: 3g
+    environment:
+      ENGINE_ONNX_URL: http://engine-onnx:8001
+    depends_on:
+      - engine-onnx
     ports:
       - "127.0.0.1:${WEB_PORT:-8100}:8000"   # localhost only (AGENTS.md hard constraint 5); 8000 is taken on this machine
     volumes:
       - ./results:/results:ro
+      - appdata:/data              # SQLite + audio: named volume, never a Windows bind mount
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 15s
@@ -79,6 +84,7 @@ services:
     working_dir: /app
 
 volumes:
+  appdata:
   hf-cache:
     external: true                 # created by the first model download (docker volume create hf-cache)
   datasets:

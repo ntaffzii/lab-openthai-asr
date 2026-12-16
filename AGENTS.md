@@ -23,7 +23,8 @@ docker compose up --build -d          # web + engine-onnx + engine-nemo + engine
 # Inside a service image (web/ example)
 uv sync --frozen
 ruff check . ; ruff format --check .
-pytest                                  # test_api.py uses fake engines
+pytest                                  # see tests/test_api.py header: runs inside the web image with a fake engine
+python segment.py                       # web/: word and sentence timing self-test
 python score.py --selftest              # also: analyze.py / asr.py --selftest
 ```
 

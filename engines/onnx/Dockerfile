@@ -12,6 +12,7 @@ RUN uv pip install --system --no-cache onnxruntime==1.32.0 onnx==1.23.2 sentence
 WORKDIR /app
 COPY common.py /app/common.py
 COPY onnx/server.py /app/server.py
+COPY onnx/asr.py /app/asr.py
 
 ENV HF_HOME=/cache THREADS=8 PYTHONUNBUFFERED=1
 EXPOSE 8001
