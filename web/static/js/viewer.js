@@ -7,7 +7,7 @@
   const audio = $('#audio'), seek = $('#seek'), wave = $('#wave'), list = $('#segments'), follow = $('#follow'), back = $('#back');
   const REF = 'reference';
   let rec = null, ref = null, scores = [], shown = null, segs = [], cuts = [], cur = -1, word = null, matches = [], matchAt = -1;
-  let jobsSeen = '', editing = false, stopAt = null;
+  let jobsSeen = '', editing = false, stopAt = null, filter = 'all';
 
   const duration = () => (Number.isFinite(audio.duration) ? audio.duration : rec ? rec.duration_s : 0);
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -18,6 +18,28 @@
     stopAt = until;
     audio.currentTime = Math.min(Math.max(t, 0), duration());
     audio.play().catch(() => {});
+  }
+
+  // ---- filter by what has been checked (only the reference knows) ----
+  const FILTERS = { all: () => true, unchecked: (s) => !s.checked, checked: (s) => s.checked, edited: (s) => s.edited };
+  function applyFilter() {
+    const on = shown === REF;
+    const keep = FILTERS[on ? filter : 'all'];
+    let left = 0;
+    segs.forEach((s, i) => {
+      const li = list.children[i];
+      li.hidden = !keep(s) && !li.querySelector('textarea'); // never hide the sentence being edited
+      if (!li.hidden) left++;
+    });
+    $('#filters').hidden = !on;
+    $('#empty').hidden = !on || left > 0;
+    document.querySelectorAll('.filter').forEach((btn) => {
+      const pick = btn.dataset.filter === filter;
+      btn.setAttribute('aria-pressed', String(pick));
+      btn.dataset.variant = pick ? 'primary' : 'outline';
+      btn.querySelector('span').textContent = on ? segs.filter(FILTERS[btn.dataset.filter]).length : '';
+    });
+    $('#search').oninput(); // search only what is on screen
   }
 
   // ---- one sentence ----
@@ -113,6 +135,7 @@
       list.children[s.idx].replaceWith(fresh);
       if (cur === s.idx) { fresh.classList.add('playing'); fresh.setAttribute('aria-current', 'true'); }
       word = null;
+      applyFilter();
     } else {
       const y = scrollY;
       shown = REF;
@@ -120,7 +143,8 @@
       open(REF);
       scrollTo(0, y);
     }
-    const next = list.children[s.idx + 1] || list.children[s.idx];
+    const rows = [...list.children];
+    const next = rows.slice(s.idx + 1).find((r) => !r.hidden) || rows.slice(0, s.idx + 1).reverse().find((r) => !r.hidden);
     next?.querySelector('.edit')?.focus({ preventScroll: true });
   }
 
@@ -191,7 +215,7 @@
       a.removeAttribute('aria-disabled');
     });
     pressed();
-    $('#search').oninput();
+    applyFilter();
     update();
   }
 
@@ -301,7 +325,9 @@
     else if (e.code === 'KeyL') audio.currentTime += 5;
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
-      const i = Math.min(Math.max(cur + (e.key === 'ArrowDown' ? 1 : -1), 0), segs.length - 1);
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      let i = Math.max(cur + step, 0);
+      while (list.children[i]?.hidden) i += step;
       if (segs[i]) { audio.currentTime = segs[i].start; show(i); }
     }
   });
@@ -312,7 +338,7 @@
     const q = search.value.trim().toLowerCase();
     matches = [];
     segs.forEach((s, i) => {
-      const hit = q !== '' && s.text.toLowerCase().includes(q);
+      const hit = q !== '' && !list.children[i]?.hidden && s.text.toLowerCase().includes(q);
       list.children[i]?.classList.toggle('match', hit);
       if (hit) matches.push(i);
     });
@@ -326,6 +352,8 @@
     show(matches[matchAt]);
     $('#found').textContent = `${matchAt + 1} จาก ${matches.length} ประโยค`;
   };
+
+  document.querySelectorAll('.filter').forEach((btn) => { btn.onclick = () => { filter = btn.dataset.filter; applyFilter(); }; });
 
   // ---- reading size ----
   const sizes = document.querySelectorAll('.size');

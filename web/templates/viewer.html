@@ -14,7 +14,7 @@
   <section id="score" class="bg-card mb-4 rounded-lg border p-3 text-sm" aria-labelledby="h-score" hidden>
     <div class="flex flex-wrap items-center gap-2">
       <h2 id="h-score" class="font-semibold">ความผิดพลาดเทียบเฉลย</h2>
-      <span id="progress" class="text-muted-foreground min-w-0 flex-1" aria-live="polite"></span>
+      <span id="progress" class="text-muted-foreground flex-1 basis-48" aria-live="polite"></span>
       <button type="button" class="btn" data-variant="outline" data-size="sm" id="check-all">ที่เหลือถูกทั้งหมด</button>
       <button type="button" class="btn" data-variant="ghost" data-size="sm" id="clear-ref">ล้างเฉลย</button>
     </div>
@@ -38,6 +38,12 @@
     {% for size, label in [(16, 'เล็ก'), (18, 'กลาง'), (21, 'ใหญ่')] %}<button type="button" class="btn size" data-variant="ghost" data-size="sm" data-px="{{ size }}" aria-pressed="false">{{ label }}</button>{% endfor %}
   </div>
   <label class="text-muted-foreground mb-3 flex items-center gap-2 text-sm"><input type="checkbox" class="input" id="follow" checked> เลื่อนตามเสียง</label>
+  <div id="filters" class="mb-3 flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="กรองประโยคตามการตรวจ" hidden>
+    <span class="text-muted-foreground">แสดง</span>
+    {% for key, label in [('all', 'ทั้งหมด'), ('unchecked', 'ยังไม่ตรวจ'), ('checked', 'ตรวจแล้ว'), ('edited', 'แก้แล้ว')] %}<button type="button" class="btn filter" data-size="sm" data-filter="{{ key }}">{{ label }} <span class="tabular-nums"></span></button>
+    {% endfor %}
+  </div>
+  <p id="empty" class="text-muted-foreground text-sm" role="status" hidden>ไม่มีประโยคในกลุ่มนี้</p>
   <ol id="segments" class="space-y-1"></ol>
 </div>
 <button type="button" id="back" class="btn fixed right-4 bottom-32 z-20 shadow-md" hidden>กลับไปตำแหน่งที่เล่น</button>
