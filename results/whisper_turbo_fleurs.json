@@ -1,0 +1,35 @@
+{
+ "run_date": "2026-12-16",
+ "set": "FLEURS th_th test",
+ "options": "int8, CPU, beam 1, temperature 0, no timestamps",
+ "score": {
+  "n_clips": 1021,
+  "ref_chars": 126172,
+  "cer": 7.663,
+  "substitutions": 3495,
+  "deletions": 1929,
+  "insertions": 4245,
+  "cer_ci95": [
+   7.007,
+   8.426
+  ],
+  "ref_field": "text",
+  "scorer": "leaderboard-spoken-pooled"
+ },
+ "speed": {
+  "model": "typhoon-whisper-turbo",
+  "options": {},
+  "clips": 1021,
+  "timed_clips": 1018,
+  "audio_s": 12292.4,
+  "model_s": 8625.03,
+  "x_realtime_model": 1.4,
+  "x_realtime_wall": 1.4,
+  "median_s": 8.2954,
+  "p90_s": 9.6023,
+  "empty": 0,
+  "notes": [
+   "no timestamps requested"
+  ]
+ }
+}
