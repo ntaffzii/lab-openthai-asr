@@ -1,0 +1,643 @@
+{
+ "run_date": "2026-12-17",
+ "short_clip_s": 20,
+ "sets": {
+  "fleurs": {
+   "clips": {
+    "all": 1021,
+    "short": 941,
+    "long": 80
+   },
+   "rows": [
+    {
+     "system": "OpenThai Edge",
+     "run": "openthai_onnx_tdt_fp32_fleurs",
+     "all": {
+      "n_clips": 1021,
+      "cer": 7.712,
+      "cer_ci95": [
+       7.006,
+       8.519
+      ],
+      "substitutions": 3388,
+      "deletions": 1686,
+      "insertions": 4657,
+      "ref_chars": 126172
+     },
+     "short": {
+      "n_clips": 941,
+      "cer": 6.822,
+      "cer_ci95": [
+       6.36,
+       7.293
+      ],
+      "substitutions": 2831,
+      "deletions": 1419,
+      "insertions": 3180,
+      "ref_chars": 108909
+     },
+     "long": {
+      "n_clips": 80,
+      "cer": 13.329,
+      "cer_ci95": [
+       9.074,
+       18.667
+      ],
+      "substitutions": 557,
+      "deletions": 267,
+      "insertions": 1477,
+      "ref_chars": 17263
+     },
+     "speed": {
+      "x_realtime_model": 75.2,
+      "median_s": 0.1525,
+      "p90_s": 0.2257
+     }
+    },
+    {
+     "system": "Typhoon ASR Edge",
+     "run": "typhoon_asr_edge_tdt_fleurs",
+     "all": {
+      "n_clips": 1021,
+      "cer": 8.706,
+      "cer_ci95": [
+       7.996,
+       9.516
+      ],
+      "substitutions": 4071,
+      "deletions": 2199,
+      "insertions": 4715,
+      "ref_chars": 126172
+     },
+     "short": {
+      "n_clips": 941,
+      "cer": 7.827,
+      "cer_ci95": [
+       7.364,
+       8.294
+      ],
+      "substitutions": 3382,
+      "deletions": 1903,
+      "insertions": 3239,
+      "ref_chars": 108909
+     },
+     "long": {
+      "n_clips": 80,
+      "cer": 14.256,
+      "cer_ci95": [
+       10.051,
+       19.563
+      ],
+      "substitutions": 689,
+      "deletions": 296,
+      "insertions": 1476,
+      "ref_chars": 17263
+     },
+     "speed": {
+      "x_realtime_model": 68.1,
+      "median_s": 0.1629,
+      "p90_s": 0.2516
+     }
+    },
+    {
+     "system": "Typhoon Whisper Turbo",
+     "run": "whisper_turbo_int8_fleurs",
+     "all": {
+      "n_clips": 1021,
+      "cer": 7.663,
+      "cer_ci95": [
+       7.007,
+       8.426
+      ],
+      "substitutions": 3495,
+      "deletions": 1929,
+      "insertions": 4245,
+      "ref_chars": 126172
+     },
+     "short": {
+      "n_clips": 941,
+      "cer": 6.654,
+      "cer_ci95": [
+       6.202,
+       7.126
+      ],
+      "substitutions": 2838,
+      "deletions": 1456,
+      "insertions": 2953,
+      "ref_chars": 108909
+     },
+     "long": {
+      "n_clips": 80,
+      "cer": 14.03,
+      "cer_ci95": [
+       10.182,
+       18.735
+      ],
+      "substitutions": 657,
+      "deletions": 473,
+      "insertions": 1292,
+      "ref_chars": 17263
+     },
+     "speed": {
+      "x_realtime_model": 1.4,
+      "median_s": 8.2954,
+      "p90_s": 9.6023
+     },
+     "long_with_timestamps": {
+      "n_clips": 80,
+      "cer": 101.298,
+      "cer_ci95": [
+       84.084,
+       119.466
+      ],
+      "substitutions": 739,
+      "deletions": 207,
+      "insertions": 16541,
+      "ref_chars": 17263
+     },
+     "paired_short_vs_openthai": {
+      "clips": 941,
+      "cer_a": 6.654,
+      "cer_b": 6.822,
+      "diff": -0.168,
+      "diff_ci95": [
+       -0.422,
+       0.093
+      ],
+      "excludes_zero": false
+     }
+    },
+    {
+     "system": "Typhoon Whisper Large-v3",
+     "run": "whisper_large_v3_int8_fleurs",
+     "all": {
+      "n_clips": 1021,
+      "cer": 6.958,
+      "cer_ci95": [
+       6.243,
+       7.771
+      ],
+      "substitutions": 2901,
+      "deletions": 1783,
+      "insertions": 4095,
+      "ref_chars": 126172
+     },
+     "short": {
+      "n_clips": 941,
+      "cer": 5.906,
+      "cer_ci95": [
+       5.457,
+       6.387
+      ],
+      "substitutions": 2372,
+      "deletions": 1306,
+      "insertions": 2754,
+      "ref_chars": 108909
+     },
+     "long": {
+      "n_clips": 80,
+      "cer": 13.596,
+      "cer_ci95": [
+       9.598,
+       18.4
+      ],
+      "substitutions": 529,
+      "deletions": 477,
+      "insertions": 1341,
+      "ref_chars": 17263
+     },
+     "speed": {
+      "x_realtime_model": 0.5,
+      "median_s": 21.2841,
+      "p90_s": 30.2114
+     },
+     "long_with_timestamps": {
+      "n_clips": 80,
+      "cer": 20.298,
+      "cer_ci95": [
+       12.437,
+       30.92
+      ],
+      "substitutions": 606,
+      "deletions": 890,
+      "insertions": 2008,
+      "ref_chars": 17263
+     },
+     "paired_short_vs_openthai": {
+      "clips": 941,
+      "cer_a": 5.906,
+      "cer_b": 6.822,
+      "diff": -0.916,
+      "diff_ci95": [
+       -1.239,
+       -0.554
+      ],
+      "excludes_zero": true
+     }
+    }
+   ]
+  },
+  "tvspeech": {
+   "clips": {
+    "all": 570,
+    "short": 146,
+    "long": 424
+   },
+   "rows": [
+    {
+     "system": "OpenThai Edge",
+     "run": "openthai_onnx_tdt_fp32_tvspeech",
+     "all": {
+      "n_clips": 570,
+      "cer": 7.923,
+      "cer_ci95": [
+       7.466,
+       8.38
+      ],
+      "substitutions": 5392,
+      "deletions": 3228,
+      "insertions": 3411,
+      "ref_chars": 151844
+     },
+     "short": {
+      "n_clips": 146,
+      "cer": 8.401,
+      "cer_ci95": [
+       7.242,
+       9.622
+      ],
+      "substitutions": 789,
+      "deletions": 434,
+      "insertions": 493,
+      "ref_chars": 20427
+     },
+     "long": {
+      "n_clips": 424,
+      "cer": 7.849,
+      "cer_ci95": [
+       7.366,
+       8.333
+      ],
+      "substitutions": 4603,
+      "deletions": 2794,
+      "insertions": 2918,
+      "ref_chars": 131417
+     },
+     "speed": {
+      "x_realtime_model": 80.3,
+      "median_s": 0.3191,
+      "p90_s": 0.3798
+     }
+    },
+    {
+     "system": "Typhoon ASR Edge",
+     "run": "typhoon_asr_edge_tdt_tvspeech",
+     "all": {
+      "n_clips": 570,
+      "cer": 8.306,
+      "cer_ci95": [
+       7.858,
+       8.742
+      ],
+      "substitutions": 6237,
+      "deletions": 3747,
+      "insertions": 2628,
+      "ref_chars": 151844
+     },
+     "short": {
+      "n_clips": 146,
+      "cer": 9.737,
+      "cer_ci95": [
+       8.487,
+       11.035
+      ],
+      "substitutions": 1023,
+      "deletions": 531,
+      "insertions": 435,
+      "ref_chars": 20427
+     },
+     "long": {
+      "n_clips": 424,
+      "cer": 8.083,
+      "cer_ci95": [
+       7.613,
+       8.586
+      ],
+      "substitutions": 5214,
+      "deletions": 3216,
+      "insertions": 2193,
+      "ref_chars": 131417
+     },
+     "speed": {
+      "x_realtime_model": 64.7,
+      "median_s": 0.3662,
+      "p90_s": 0.5129
+     }
+    },
+    {
+     "system": "Typhoon Whisper Turbo",
+     "run": "whisper_turbo_int8_tvspeech",
+     "all": {
+      "n_clips": 570,
+      "cer": 19.706,
+      "cer_ci95": [
+       18.512,
+       20.882
+      ],
+      "substitutions": 3512,
+      "deletions": 24361,
+      "insertions": 2049,
+      "ref_chars": 151844
+     },
+     "short": {
+      "n_clips": 146,
+      "cer": 6.751,
+      "cer_ci95": [
+       5.809,
+       7.755
+      ],
+      "substitutions": 621,
+      "deletions": 364,
+      "insertions": 394,
+      "ref_chars": 20427
+     },
+     "long": {
+      "n_clips": 424,
+      "cer": 21.719,
+      "cer_ci95": [
+       20.362,
+       22.995
+      ],
+      "substitutions": 2891,
+      "deletions": 23997,
+      "insertions": 1655,
+      "ref_chars": 131417
+     },
+     "speed": {
+      "x_realtime_model": 2.3,
+      "median_s": 10.7682,
+      "p90_s": 11.1693
+     },
+     "long_with_timestamps": {
+      "n_clips": 424,
+      "cer": 39.526,
+      "cer_ci95": [
+       35.868,
+       43.142
+      ],
+      "substitutions": 4300,
+      "deletions": 5983,
+      "insertions": 41661,
+      "ref_chars": 131417
+     },
+     "paired_short_vs_openthai": {
+      "clips": 146,
+      "cer_a": 6.751,
+      "cer_b": 8.401,
+      "diff": -1.65,
+      "diff_ci95": [
+       -2.584,
+       -0.732
+      ],
+      "excludes_zero": true
+     }
+    }
+   ]
+  },
+  "isan": {
+   "clips": {
+    "all": 500,
+    "short": 492,
+    "long": 8
+   },
+   "rows": [
+    {
+     "system": "OpenThai Edge",
+     "run": "openthai_onnx_tdt_fp32_isan",
+     "all": {
+      "n_clips": 500,
+      "cer": 5.607,
+      "cer_ci95": [
+       4.599,
+       6.818
+      ],
+      "substitutions": 1043,
+      "deletions": 709,
+      "insertions": 466,
+      "ref_chars": 39555
+     },
+     "short": {
+      "n_clips": 492,
+      "cer": 5.226,
+      "cer_ci95": [
+       4.458,
+       6.191
+      ],
+      "substitutions": 977,
+      "deletions": 684,
+      "insertions": 342,
+      "ref_chars": 38329
+     },
+     "long": {
+      "n_clips": 8,
+      "cer": 17.537,
+      "cer_ci95": [
+       2.915,
+       51.203
+      ],
+      "substitutions": 66,
+      "deletions": 25,
+      "insertions": 124,
+      "ref_chars": 1226
+     },
+     "speed": {
+      "x_realtime_model": 57.9,
+      "median_s": 0.1552,
+      "p90_s": 0.2252
+     }
+    },
+    {
+     "system": "Typhoon ASR Edge",
+     "run": "typhoon_asr_edge_tdt_isan",
+     "all": {
+      "n_clips": 500,
+      "cer": 16.553,
+      "cer_ci95": [
+       15.329,
+       17.943
+      ],
+      "substitutions": 3659,
+      "deletions": 1863,
+      "insertions": 1025,
+      "ref_chars": 39551
+     },
+     "short": {
+      "n_clips": 492,
+      "cer": 16.206,
+      "cer_ci95": [
+       15.185,
+       17.349
+      ],
+      "substitutions": 3536,
+      "deletions": 1786,
+      "insertions": 889,
+      "ref_chars": 38325
+     },
+     "long": {
+      "n_clips": 8,
+      "cer": 27.406,
+      "cer_ci95": [
+       10.343,
+       60.316
+      ],
+      "substitutions": 123,
+      "deletions": 77,
+      "insertions": 136,
+      "ref_chars": 1226
+     },
+     "speed": {
+      "x_realtime_model": 50.5,
+      "median_s": 0.1571,
+      "p90_s": 0.2392
+     }
+    },
+    {
+     "system": "Typhoon Whisper Turbo",
+     "run": "whisper_turbo_int8_isan",
+     "all": {
+      "n_clips": 500,
+      "cer": 19.871,
+      "cer_ci95": [
+       18.685,
+       21.262
+      ],
+      "substitutions": 4237,
+      "deletions": 2035,
+      "insertions": 1588,
+      "ref_chars": 39556
+     },
+     "short": {
+      "n_clips": 492,
+      "cer": 19.692,
+      "cer_ci95": [
+       18.664,
+       20.789
+      ],
+      "substitutions": 4130,
+      "deletions": 1974,
+      "insertions": 1444,
+      "ref_chars": 38330
+     },
+     "long": {
+      "n_clips": 8,
+      "cer": 25.449,
+      "cer_ci95": [
+       8.126,
+       59.431
+      ],
+      "substitutions": 107,
+      "deletions": 61,
+      "insertions": 144,
+      "ref_chars": 1226
+     },
+     "speed": {
+      "x_realtime_model": 1.2,
+      "median_s": 7.4558,
+      "p90_s": 8.4203
+     },
+     "long_with_timestamps": {
+      "n_clips": 8,
+      "cer": 88.662,
+      "cer_ci95": [
+       44.685,
+       145.837
+      ],
+      "substitutions": 107,
+      "deletions": 60,
+      "insertions": 920,
+      "ref_chars": 1226
+     },
+     "paired_short_vs_openthai": {
+      "clips": 492,
+      "cer_a": 19.692,
+      "cer_b": 5.226,
+      "diff": 14.466,
+      "diff_ci95": [
+       13.63,
+       15.35
+      ],
+      "excludes_zero": true
+     }
+    },
+    {
+     "system": "Typhoon Isan Whisper",
+     "run": "whisper_isan_int8_isan",
+     "all": {
+      "n_clips": 500,
+      "cer": 7.239,
+      "cer_ci95": [
+       6.147,
+       8.494
+      ],
+      "substitutions": 1548,
+      "deletions": 609,
+      "insertions": 707,
+      "ref_chars": 39562
+     },
+     "short": {
+      "n_clips": 492,
+      "cer": 6.829,
+      "cer_ci95": [
+       5.939,
+       7.861
+      ],
+      "substitutions": 1464,
+      "deletions": 595,
+      "insertions": 559,
+      "ref_chars": 38335
+     },
+     "long": {
+      "n_clips": 8,
+      "cer": 20.049,
+      "cer_ci95": [
+       4.969,
+       55.456
+      ],
+      "substitutions": 84,
+      "deletions": 14,
+      "insertions": 148,
+      "ref_chars": 1227
+     },
+     "speed": {
+      "x_realtime_model": 1.0,
+      "median_s": 9.2812,
+      "p90_s": 13.422
+     },
+     "long_with_timestamps": {
+      "n_clips": 8,
+      "cer": 93.475,
+      "cer_ci95": [
+       44.727,
+       154.686
+      ],
+      "substitutions": 227,
+      "deletions": 93,
+      "insertions": 826,
+      "ref_chars": 1226
+     },
+     "paired_short_vs_openthai": {
+      "clips": 492,
+      "cer_a": 6.829,
+      "cer_b": 5.225,
+      "diff": 1.604,
+      "diff_ci95": [
+       1.013,
+       2.224
+      ],
+      "excludes_zero": true
+     }
+    }
+   ]
+  }
+ }
+}

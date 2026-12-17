@@ -58,7 +58,7 @@ def models():
         dict(
             id=m,
             **{k: _source(m).get(k) for k in ("repo", "revision", "quantization")},
-            options={"beam": "1-10 (default 1)", "timestamps": [True, False], "segments": [True, False]},
+            options={"beam": "1-10 (default 1)", "timestamps": [True, False], "fallback": [True, False]},
         )
         for m in IDS
     ]
@@ -73,8 +73,6 @@ def transcribe(
     opts = parse_options(options)
     beam = int(opts.get("beam", 1))
     want_ts = bool(opts.get("timestamps", False))
-    # sentence timestamp tokens without the slow word alignment: without them Whisper stops early on ~30 s clips (PLAN Rev 15)
-    seg_ts = want_ts or bool(opts.get("segments", False))
     if not 1 <= beam <= 10:
         raise HTTPException(422, "options.beam must be 1-10")
     audio = read_piece(file.file.read())
@@ -89,10 +87,10 @@ def transcribe(
             language="th",
             task="transcribe",
             beam_size=beam,
-            temperature=0.0,
+            temperature=[0.0, 0.2, 0.4, 0.6, 0.8, 1.0] if opts.get("fallback") else 0.0,  # faster-whisper's own guard against loops
             condition_on_previous_text=False,
             vad_filter=False,
-            without_timestamps=not seg_ts,
+            without_timestamps=not want_ts,
             word_timestamps=want_ts,
         )
         segs = list(segs)  # the generator does the decoding: consume it inside the timed block
@@ -103,5 +101,5 @@ def transcribe(
         text="".join(s.text for s in segs).strip(),
         words=words,
         model_seconds=round(dt, 4),
-        notes=[] if want_ts else ["no word timestamps requested"],
+        notes=[] if want_ts else ["no timestamps requested"],
     )
