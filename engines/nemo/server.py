@@ -9,7 +9,7 @@ import torch
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from huggingface_hub import hf_hub_download
 
-from common import parse_options, read_piece
+from common import MAX_PIECE_S, parse_options, peak_rss_gb, read_piece
 
 # Pinned revisions (the Hugging Face commit that was read and tested). Change only with a new PLAN.md Rev.
 MODELS = {
@@ -69,7 +69,7 @@ def _tokens(hyp) -> list:
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "models": _state}
+    return {"status": "ok", "models": _state, "peak_rss_gb": peak_rss_gb(), "max_piece_s": MAX_PIECE_S}
 
 
 @app.get("/models")

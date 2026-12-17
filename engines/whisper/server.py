@@ -13,7 +13,7 @@ from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 
-from common import parse_options, read_piece
+from common import MAX_PIECE_S, parse_options, peak_rss_gb, read_piece
 
 IDS = ("typhoon-whisper-turbo", "typhoon-whisper-large-v3", "typhoon-isan-whisper")
 DERIVED = os.getenv("HF_HOME", "/cache") + "/derived/ct2"
@@ -49,7 +49,7 @@ def _source(mid: str) -> dict:
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "models": _state}
+    return {"status": "ok", "models": _state, "peak_rss_gb": peak_rss_gb(), "max_piece_s": MAX_PIECE_S}
 
 
 @app.get("/models")
@@ -58,7 +58,7 @@ def models():
         dict(
             id=m,
             **{k: _source(m).get(k) for k in ("repo", "revision", "quantization")},
-            options={"beam": "1-10 (default 1)", "timestamps": [True, False]},
+            options={"beam": "1-10 (default 1)", "timestamps": [True, False], "segments": [True, False]},
         )
         for m in IDS
     ]
@@ -73,6 +73,8 @@ def transcribe(
     opts = parse_options(options)
     beam = int(opts.get("beam", 1))
     want_ts = bool(opts.get("timestamps", False))
+    # sentence timestamp tokens without the slow word alignment: without them Whisper stops early on ~30 s clips (PLAN Rev 15)
+    seg_ts = want_ts or bool(opts.get("segments", False))
     if not 1 <= beam <= 10:
         raise HTTPException(422, "options.beam must be 1-10")
     audio = read_piece(file.file.read())
@@ -90,7 +92,7 @@ def transcribe(
             temperature=0.0,
             condition_on_previous_text=False,
             vad_filter=False,
-            without_timestamps=not want_ts,
+            without_timestamps=not seg_ts,
             word_timestamps=want_ts,
         )
         segs = list(segs)  # the generator does the decoding: consume it inside the timed block
@@ -101,5 +103,5 @@ def transcribe(
         text="".join(s.text for s in segs).strip(),
         words=words,
         model_seconds=round(dt, 4),
-        notes=[] if want_ts else ["no timestamps requested"],
+        notes=[] if want_ts else ["no word timestamps requested"],
     )

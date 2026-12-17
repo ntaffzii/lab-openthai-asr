@@ -17,7 +17,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from huggingface_hub import snapshot_download
 
 from asr import transcribe_timed
-from common import parse_options, read_piece
+from common import MAX_PIECE_S, parse_options, peak_rss_gb, read_piece
 
 REPO = "iapp/OpenThai2.1-ASR-Edge-20261205"
 REVISION = "3791e157165e9f72d1c7010858de5228203be860"
@@ -75,7 +75,13 @@ def _get(head: str, int8: bool, threads: int):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "models": {MODEL_ID: _state["module"]}, "sessions": _state["sessions"]}
+    return {
+        "status": "ok",
+        "models": {MODEL_ID: _state["module"]},
+        "sessions": _state["sessions"],
+        "peak_rss_gb": peak_rss_gb(),
+        "max_piece_s": MAX_PIECE_S,
+    }
 
 
 @app.get("/models")

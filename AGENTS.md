@@ -17,6 +17,7 @@ Status: web slices 1-4 and the main benchmarks are done (`PLAN.md` progress tabl
 docker compose up --build -d                  # web + engine-onnx + engine-nemo + engine-whisper
 .\run.ps1 up                                  # same without rebuilding; also: logs [service]
 .\run.ps1 bench python analyze.py             # any command in the bench container (profile bench)
+.\run.ps1 bench sh run_phase3.sh              # Phase 3 length ladder + no-cut + Whisper long-form (idle machine only; see script header)
 .\run.ps1 backup                              # data\backup\lab-<UTC>.tar (database + audio), safe while running
 .\run.ps1 restore data\backup\<file>.tar      # asks to type RESTORE; backs up the current data first
 

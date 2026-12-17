@@ -3,19 +3,27 @@
 POST /transcribe  multipart: file (WAV, 16 kHz mono, <= MAX_PIECE_S), model, options (JSON string)
   -> {"model": id, "text": str, "words": [[word, start_s, end_s, confidence|null], ...], "model_seconds": float,
       "tokens": [[piece, start_s, end_s, confidence], ...] (optional: sub-word pieces; web turns them into words), "notes": [str]}   # times are relative to the start of the piece; web adds the piece offset
-GET  /health      -> {"status": "ok", "models": {id: "not_loaded"|"loading"|"ready"|"error: ..."}}
+GET  /health      -> {"status": "ok", "models": {id: "not_loaded"|"loading"|"ready"|"error: ..."},
+                      "peak_rss_gb": float, "max_piece_s": float}
 GET  /models      -> [{"id": ..., "repo": ..., "revision": ..., "options": {...}}]
 Engines never touch the database and never cut audio: web owns that.
 """
 
 import io
 import json
+import os
+import resource
 
 import numpy as np
 import soundfile as sf
 from fastapi import HTTPException
 
-MAX_PIECE_S = 300.0
+MAX_PIECE_S = float(os.getenv("MAX_PIECE_S", "300"))  # raised only for the Phase 3 no-cut test (PLAN Rev 14)
+
+
+def peak_rss_gb() -> float:
+    """Peak RSS of this process since start (ru_maxrss is KB on Linux); resets when the container restarts."""
+    return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024**2, 3)
 
 
 def read_piece(data: bytes) -> np.ndarray:

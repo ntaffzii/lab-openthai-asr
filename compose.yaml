@@ -27,6 +27,7 @@ services:
     mem_limit: 3g
     environment:
       THREADS: "8"
+      MAX_PIECE_S: ${MAX_PIECE_S:-300}   # Phase 3 no-cut test only (PLAN Rev 14); normal runs keep 300
     volumes:
       - hf-cache:/cache
     healthcheck:
