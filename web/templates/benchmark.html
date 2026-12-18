@@ -71,6 +71,26 @@
   {% endfor %}
 </div>
 
+{% if whisper %}
+<h2 class="mt-8 mb-1 text-lg font-semibold">Typhoon Whisper เทียบ OpenThai</h2>
+<p class="text-muted-foreground mb-2 text-sm">CER (%) · เปรียบเทียบบนคลิปสั้นกว่า 20 วินาที เพราะ Whisper ถอดคลิปที่ใกล้ 30 วินาทีไม่ครบในการตั้งค่านี้ (ไม่ขอ timestamp แล้วหยุดกลางคลิป, ขอ timestamp รายคำแล้วพูดวน) · ผลต่างเป็น Whisper ลบ OpenThai แบบจับคู่ ติดลบคือ Whisper แม่นกว่า · int8 บน CPU ความเร็วเป็นเท่าของเวลาจริง</p>
+<div tabindex="0" class="table-container"><table class="table">
+  <thead><tr><th>ชุดทดสอบ</th><th>ระบบ</th><th class="text-end">คลิปสั้น CER (95% CI)</th><th class="text-end">ผลต่างจาก OpenThai (95% CI)</th><th class="text-end">ทุกคลิป</th><th class="text-end">คลิปยาว</th><th class="text-end">คลิปยาว + timestamp</th><th class="text-end">ความเร็ว</th></tr></thead>
+  <tbody>
+  {% for d in whisper %}{% for r in d.rows %}
+    <tr>{% if loop.first %}<td rowspan="{{ d.rows|length }}">{{ d.label }}<br><span class="text-muted-foreground text-xs">สั้น {{ d.clips.short }} · ยาว {{ d.clips.long }} คลิป</span></td>{% endif %}
+      <td>{{ r.system }}</td>
+      <td class="text-end tabular-nums">{{ '%.2f' % r.short.cer }} <span class="text-muted-foreground">({{ '%.2f' % r.short.cer_ci95[0] }}–{{ '%.2f' % r.short.cer_ci95[1] }})</span></td>
+      <td class="text-end tabular-nums">{% if r.paired_short_vs_openthai %}{{ '%+.2f' % r.paired_short_vs_openthai.diff }} <span class="text-muted-foreground">({{ '%+.2f' % r.paired_short_vs_openthai.diff_ci95[0] }} ถึง {{ '%+.2f' % r.paired_short_vs_openthai.diff_ci95[1] }})</span>{% else %}–{% endif %}</td>
+      <td class="text-end tabular-nums">{{ '%.2f' % r.all.cer }}</td>
+      <td class="text-end tabular-nums">{{ '%.2f' % r.long.cer }}</td>
+      <td class="text-end tabular-nums">{{ '%.2f' % r.long_with_timestamps.cer if r.long_with_timestamps else '–' }}</td>
+      <td class="text-end tabular-nums">{{ '%.1f×' % r.speed.x_realtime_model if r.speed else '–' }}</td></tr>
+  {% endfor %}{% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+
 {% if pieces %}
 <h2 class="mt-8 mb-1 text-lg font-semibold">ไฟล์ยาว: ขนาดชิ้นที่ตัด</h2>
 <p class="text-muted-foreground mb-2 text-sm">OpenThai บนไฟล์ 12 นาที (คลิป FLEURS ต่อกัน) · เว็บนี้ใช้ชิ้น 28 วินาที</p>

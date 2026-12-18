@@ -152,7 +152,10 @@ def benchmark_details(analysis: dict, speed: dict, rows: list) -> dict:
             clips = [dict(id=c["id"], cer=c["cer"], **review.line_up([c["ref"]], c["hyp"])["rows"][0]) for c in system["worst"][:WORST]]
             worst.append(dict(dataset=label, model=model[1], clips=clips))
     meta = read("phase2_tvspeech_isan.json") or {}
-    return dict(claims=claims, variants=variants, categories=categories, worst=worst, pieces=read("piece_length.json"),
+    whisper = read("phase2_whisper.json")
+    if whisper:  # same order as DATASETS, with the page's labels
+        whisper = [dict(label=label, **whisper["sets"][key]) for key, label in DATASETS if key in whisper["sets"]]
+    return dict(claims=claims, variants=variants, categories=categories, worst=worst, pieces=read("piece_length.json"), whisper=whisper,
                 machine=meta.get("machine"), datasets=meta.get("datasets"))
 
 
