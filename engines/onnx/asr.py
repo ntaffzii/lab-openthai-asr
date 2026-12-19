@@ -2,6 +2,11 @@
 
 The two decode loops below are copied from `EdgeASR.transcribe` in iApp's onnx/edge_onnx.py
 (https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205, OpenThai Community License 1.1) and only add bookkeeping.
+
+This file is a modified copy, so it stays under the OpenThai Community License 1.1 (engines/onnx/LICENSE-OpenThai.txt,
+NOTICE-OpenThai.txt), not the MIT licence of the rest of the repository. I changed the code of EdgeASR.transcribe:
+it now also returns when each token was emitted. Based on OpenThai2.1-ASR-Edge-20261205 made available by iApp Technology
+Co., Ltd. under the OpenThai Community License 1.1. Modified by ntaffzii.
 The text must stay identical to EdgeASR.transcribe; verify with bench/compare_hyps.py after any change.
 ponytail: duplicated loop, because upstream exposes no frame indices; drop this file if it ever does.
 

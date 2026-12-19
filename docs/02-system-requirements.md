@@ -64,7 +64,7 @@
 ### Constraints
 - CPU เท่านั้น (Ryzen 7 5700X, RAM 32 GB; GTX 1060 3GB ไม่ใช้); Windows 11 + Docker Desktop 29 + WSL2; พื้นที่ว่าง H: ~78 GB ณ 2026-12-16
 - เสียง ≤ 2 ชั่วโมง; โมเดลโหลดแบบ lazy (Whisper int8 ทั้งสามรวม ~3.5 GB RAM)
-- License: OpenThai Community License 1.1 (ส่วนตัว/วิจัยฟรี); Typhoon ASR Edge CC-BY-SA-4.0; Whisper MIT/Apache-2.0 + OpenTyphoon T&C; ชุดข้อมูลตามใบอนุญาตแต่ละชุด
+- License: OpenThai Community License 1.1 (ใช้ฟรีถ้าไม่ใช่องค์กรรายได้เกิน 10 ล้านดอลลาร์สหรัฐต่อปี); Typhoon ASR Edge CC-BY-SA-4.0; Whisper MIT/Apache-2.0 + OpenTyphoon T&C; ชุดข้อมูลตามใบอนุญาตแต่ละชุด
 - เทียบ CER ได้เฉพาะผลที่ผ่าน scorer เดียวกันบนคลิปชุดเดียวกัน
 
 ### Assumptions

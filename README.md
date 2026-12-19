@@ -53,6 +53,6 @@ start http://127.0.0.1:8100
 
 ## License
 
-โค้ดของโปรเจกต์นี้: **ยังไม่กำหนด (ส่วนตัว)** — > TODO: confirm license ก่อนเผยแพร่
+โค้ดของโปรเจกต์นี้: **MIT** ([LICENSE](./LICENSE)) ยกเว้น `engines/onnx/asr.py` ซึ่งเป็นสำเนาที่แก้ไขจากโค้ดของ iApp จึงอยู่ใต้ OpenThai Community License 1.1 ([สัญญา](./engines/onnx/LICENSE-OpenThai.txt), [NOTICE](./engines/onnx/NOTICE-OpenThai.txt)) — Based on OpenThai2.1-ASR-Edge-20261205 made available by iApp Technology Co., Ltd. under the OpenThai Community License 1.1. Modified by ntaffzii.
 
-โมเดลและข้อมูลที่ใช้มีเงื่อนไขของตัวเอง: OpenThai Community License 1.1 (ส่วนตัว/วิจัยฟรี), Typhoon ASR Edge CC-BY-SA-4.0, Typhoon Whisper MIT (+ OpenTyphoon T&C), Typhoon Isan Whisper Apache-2.0, ชุดข้อมูลทดสอบตามใบอนุญาตของแต่ละชุด
+โมเดลและข้อมูลที่ใช้มีเงื่อนไขของตัวเอง: OpenThai Community License 1.1 (ใช้ฟรีถ้าไม่ใช่องค์กรรายได้เกิน 10 ล้านดอลลาร์สหรัฐต่อปี; โมเดลไม่ได้อยู่ใน repo นี้), Typhoon ASR Edge CC-BY-SA-4.0, Typhoon Whisper MIT (+ OpenTyphoon T&C), Typhoon Isan Whisper Apache-2.0, ชุดข้อมูลทดสอบตามใบอนุญาตของแต่ละชุด

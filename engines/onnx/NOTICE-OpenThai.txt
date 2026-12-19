@@ -1,0 +1,25 @@
+OpenThai2.1 ASR Edge
+Copyright 2026 iApp Technology Co., Ltd.
+
+Released under the OpenThai Community License, version 1.1 (see LICENSE).
+Enterprise License enquiries: sale@iapp.co.th
+
+This model was trained by iApp from random weights. It has no base model and contains no third-party weights.
+
+Third-party materials used to build and run it. Each stays under its own licence, and nothing in the OpenThai
+Community License limits the rights those licences give.
+
+1. NVIDIA NeMo Speech (https://github.com/NVIDIA-NeMo/Speech), Copyright NVIDIA Corporation, Apache License 2.0.
+   The network (a FastConformer encoder with a TDT head and a CTC head, class EncDecHybridRNNTCTCBPEModel) was
+   trained with NeMo, and the .nemo file loads with it. NeMo is not redistributed here.
+   onnx/edge_onnx.py re-implements NeMo's log-mel features and its greedy TDT decoding in NumPy so that the ONNX
+   files run without PyTorch.
+
+2. SentencePiece (https://github.com/google/sentencepiece), Apache License 2.0. The tokenizer model inside the
+   .nemo file and in onnx/tokenizer.model was trained with it.
+
+3. ONNX Runtime (https://github.com/microsoft/onnxruntime), MIT License. Used by onnx/edge_onnx.py; not
+   redistributed here.
+
+Training data is described in README.md. No training audio and no training transcripts are redistributed here.
+benchmark/ holds this model's own outputs on public test sets (file names and output text only).
