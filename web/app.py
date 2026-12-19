@@ -133,6 +133,21 @@ def benchmark_data() -> dict:
     return dict(rows=rows, charts=charts, robust=robust, **benchmark_details(analysis, speed, rows))
 
 
+LADDER = [("openthai-edge", False, "OpenThai"), ("typhoon-asr-edge", False, "Typhoon Edge"), ("typhoon-whisper-turbo", False, "Whisper Turbo"),
+          ("typhoon-whisper-turbo", True, "Turbo บน GPU"), ("typhoon-whisper-large-v3", False, "Whisper Large-v3"), ("typhoon-isan-whisper", False, "Whisper Isan")]
+
+
+def length_ladder(doc: dict) -> dict:
+    """phase3_length.json as a minutes x system grid (web path) plus the whole-file direct rows."""
+    rows = doc["rows"]
+    web = {(r["model"], r.get("options", {}).get("device") == "gpu", r["minutes"]): r for r in rows if r["mode"] == "web" and r["status"] == "done"}
+    labels = {m: label for m, gpu, label in LADDER if not gpu}
+    direct = [dict(r, system=labels[r["model"]] + (" (GPU)" if r.get("options", {}).get("device") == "gpu" else "")) for r in rows if r["mode"] == "direct"]
+    return dict(head=[c[2] for c in LADDER], machine=doc.get("machine"),
+                grid=[(m, [web.get((model, gpu, m)) for model, gpu, _ in LADDER]) for m in sorted({k[2] for k in web})],
+                direct=sorted(direct, key=lambda r: (r["minutes"], r["system"])))
+
+
 def benchmark_details(analysis: dict, speed: dict, rows: list) -> dict:
     """The tables under the charts; each one is empty when its result file is missing."""
     reported = {"fleurs": (read("phase1_fleurs_th_test.json") or {}).get("reported_by_iapp", {}),
@@ -155,7 +170,9 @@ def benchmark_details(analysis: dict, speed: dict, rows: list) -> dict:
     whisper = read("phase2_whisper.json")
     if whisper:  # same order as DATASETS, with the page's labels
         whisper = [dict(label=label, **whisper["sets"][key]) for key, label in DATASETS if key in whisper["sets"]]
+    ladder = read("phase3_length.json")
     return dict(claims=claims, variants=variants, categories=categories, worst=worst, pieces=read("piece_length.json"), whisper=whisper,
+                ladder=length_ladder(ladder) if ladder else None,
                 machine=meta.get("machine"), datasets=meta.get("datasets"))
 
 
