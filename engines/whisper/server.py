@@ -18,6 +18,7 @@ from common import MAX_PIECE_S, parse_options, peak_rss_gb, read_piece
 IDS = ("typhoon-whisper-turbo", "typhoon-whisper-large-v3", "typhoon-isan-whisper")
 DERIVED = os.getenv("HF_HOME", "/cache") + "/derived/ct2"
 THREADS = int(os.getenv("THREADS", "8"))
+DEVICE = os.getenv("DEVICE", "cpu")  # "cuda" only for the GPU experiment, see PLAN Rev 16
 
 app = FastAPI(title="engine-whisper")
 _models: dict = {}
@@ -34,7 +35,7 @@ def _load(mid: str):
             raise RuntimeError(f"{path} missing: run the convert image first")
         _state[mid] = "loading"
         try:
-            _models[mid] = WhisperModel(path, device="cpu", compute_type="int8", cpu_threads=THREADS, num_workers=1)
+            _models[mid] = WhisperModel(path, device=DEVICE, compute_type="int8", cpu_threads=THREADS, num_workers=1)
             _state[mid] = "ready"
         except Exception as e:
             _state[mid] = f"error: {e}"

@@ -47,6 +47,6 @@ python score.py --selftest                    # also: analyze.py / asr.py / long
 5. **Privacy:** `web` binds `127.0.0.1` only. The Typhoon API adapter sends audio to a third party: benchmarks use public datasets only; user audio is sent only when the user ticks that model for that job. `TYPHOON_API_KEY` lives in `.env`, never in logs, DB, HTML, or error messages.
 6. **SQLite on a Docker named volume only** — never on a Windows bind mount. Write a transcript + segments in a single transaction at job completion.
 7. **Limits are server-side:** audio ≤ 7,200 s (`MAX_SECONDS`) and ≤ 2.5 GB (`MAX_BYTES`) enforced in `web` (duration from container metadata, then recounted while decoding). Browser checks are only a hint.
-8. **No GPU, no Node, no Redis/Celery, no ORM** — out of scope; do not add them without a new PLAN Rev.
+8. **No GPU in compose (Whisper `DEVICE=cuda` is an experiment only, PLAN Rev 16), no Node, no Redis/Celery, no ORM** — out of scope; do not add them without a new PLAN Rev.
 9. **No Emoji in UI:** never in templates, `DESIGN.md`, or `docs/05-ux-ui-design.md`. Use Lucide icons by name; model/state are always labelled in text, never colour alone.
 10. **Git hygiene:** commits and PR text contain no AI attribution lines (no `Co-Authored-By`, no "Generated with"). Do not commit `.env`, `data/`, `results/` raw dumps, downloaded models, or `tools/*.exe`.
