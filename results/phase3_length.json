@@ -712,6 +712,46 @@
   {
    "mode": "web",
    "minutes": 120.0,
+   "model": "typhoon-asr-edge",
+   "options": {
+    "head": "tdt",
+    "int8": false
+   },
+   "status": "done",
+   "poll_s": 150.1,
+   "note": "other containers running",
+   "clips": 588,
+   "sentences": 1205,
+   "cer_long": 8.6,
+   "start_matched": 574,
+   "start_median_s": 0.282,
+   "start_p90_s": 0.859,
+   "start_median_signed_s": 0.27,
+   "by_part": [
+    {
+     "minutes": "0-30",
+     "cer": 9.05
+    },
+    {
+     "minutes": "30-60",
+     "cer": 8.22
+    },
+    {
+     "minutes": "60-90",
+     "cer": 8.0
+    },
+    {
+     "minutes": "90-121",
+     "cer": 9.16
+    }
+   ],
+   "model_s": 99.314,
+   "job_s": 149.466,
+   "x_realtime": 48.2
+  },
+  {
+   "mode": "web",
+   "minutes": 120.0,
    "model": "typhoon-whisper-turbo",
    "options": {
     "head": "tdt",
