@@ -17,6 +17,8 @@ import models
 import segment
 import store
 
+MIN_RECUT_S = 8.0  # a truncated piece this short is kept as it is (the model is most likely looping)
+
 wake = threading.Event()
 log = logging.getLogger("jobs")
 
@@ -87,6 +89,26 @@ def running(jid: str) -> bool:
     return bool(job) and job["status"] == "running"
 
 
+def transcribe_span(model: str, options: dict, x: np.ndarray, a: int, b: int, alive=lambda: True):
+    """x[a:b] -> (result tuples for segment.build, model seconds), or None once alive() says the job is cancelled.
+    A piece the engine reports as truncated is cut shorter and decoded again; the discarded decode still counts as time."""
+    if not alive():
+        return None
+    j = engine_transcribe(model, audio.wav_bytes(x[a:b]), options)
+    length = (b - a) / audio.SR
+    if j.get("truncated") and length > MIN_RECUT_S:
+        results, model_s = [], j["model_seconds"]
+        for c, d in audio.pieces(x[a:b], max_s=0.65 * length):
+            part = transcribe_span(model, options, x, a + c, a + d, alive)
+            if part is None:
+                return None
+            results += part[0]
+            model_s += part[1]
+        return results, model_s
+    tokens = j.get("tokens") or j.get("words") or []  # faster-whisper's Thai "words" are sub-word pieces too
+    return [(a / audio.SR, length, j["text"], tokens, audio.quiet_frames(x[a:b]))], j["model_seconds"]
+
+
 def run(job: dict):
     t0 = time.perf_counter()
     options = json.loads(job["options_json"] or "{}")
@@ -95,14 +117,13 @@ def run(job: dict):
     store.set_job(job["id"], pieces_total=len(spans))
     results, model_s = [], 0.0
     for i, (a, b) in enumerate(spans):
-        if not running(job["id"]):  # cancelled, or the recording was deleted
+        part = transcribe_span(job["model"], options, x, a, b, lambda: running(job["id"]))
+        if part is None:  # cancelled, or the recording was deleted
             return
-        j = engine_transcribe(job["model"], audio.wav_bytes(x[a:b]), options)
-        model_s += j["model_seconds"]
-        tokens = j.get("tokens") or j.get("words") or []  # faster-whisper's Thai "words" are sub-word pieces too
-        results.append((a / audio.SR, (b - a) / audio.SR, j["text"], tokens, audio.quiet_frames(x[a:b])))
+        results += part[0]
+        model_s += part[1]
         store.set_job(job["id"], pieces_done=i + 1)
-    cuts = [round(a / audio.SR, 2) for a, _ in spans[1:]]
+    cuts = [round(r[0], 2) for r in results[1:]]  # the spans actually decoded, re-cuts included
     sentences = segment.build(results, models.MODELS[job["model"]]["lag_s"])
     store.save_transcript(job, cuts, sentences, round(model_s, 3), round(time.perf_counter() - t0, 3))
 

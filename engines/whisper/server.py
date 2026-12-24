@@ -3,6 +3,7 @@
 The checkpoints are converted once by convert.py into /cache/derived/ct2/<id>-int8 (source.json records the revision).
 Decoding mirrors the model cards' Hugging Face pipeline as closely as faster-whisper allows: language th, greedy
 (beam 1) unless options.beam, temperature 0 (no fallback), no previous-text conditioning, no VAD.
+A piece whose text hits Whisper's token cap is reported as "truncated" (its ending is missing); web cuts it shorter.
 Timestamp tokens are never generated: with them (and with word times) a piece that ends in silence loops on filler
 (PLAN Rev 19). Text comes from a plain decode; word times from a second decode, cut at the length of that text.
 """
@@ -102,8 +103,10 @@ def transcribe(
 
         text_segs = decode(False)
         text = "".join(s.text for s in text_segs).strip()
+        # CTranslate2 stops generating at half of max_length (224 tokens): the rest of the piece is silently missing.
+        truncated = any(len(s.tokens) >= m.max_length // 2 for s in text_segs)
         words = []
-        if want_ts:
+        if want_ts and not truncated:  # web decodes a truncated piece again in shorter parts
             # The word-timestamp decode of the same audio spells the same text plus a made-up tail after the speech ends
             # ("สวัสดีครับ", "อ่ะ", or one word repeated to the token limit): keep only as many words as the clean text has.
             keep, n = [], len(text.replace(" ", ""))
@@ -119,6 +122,7 @@ def transcribe(
         model=model,
         text=text,
         words=words,
+        truncated=truncated,
         model_seconds=round(dt, 4),
         notes=[] if want_ts else ["no timestamps requested"],
     )

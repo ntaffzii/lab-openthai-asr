@@ -98,7 +98,7 @@ stateDiagram-v2
 
 **engine-onnx** ส่ง `tokens` (ชิ้นคำพร้อมเวลา) แล้ว web รวมเป็นคำ/ประโยคใน `web/segment.py`
 
-**engine `POST /transcribe`** → `{"text": "...", "words": [["สวัสดี", 0.32, 0.88, 0.97], ...], "model_seconds": 1.8}` (Typhoon API adapter: `words = []`)
+**engine `POST /transcribe`** → `{"text": "...", "words": [["สวัสดี", 0.32, 0.88, 0.97], ...], "model_seconds": 1.8}` (Typhoon API adapter: `words = []`) · ฟิลด์ไม่บังคับ `truncated: true` = โมเดลชนเพดานผลลัพธ์ ข้อความท้ายชิ้นหาย web จะตัดชิ้นนั้นสั้นลงแล้วถอดใหม่
 
 **export JSON** `{recording, model|"reference", segments: [{start_s, end_s, text, words: [[...]]}]}`
 
@@ -123,6 +123,9 @@ sequenceDiagram
     loop ทีละชิ้น
       Q->>E: POST /transcribe (WAV ชิ้น)
       E-->>Q: text + words + model_seconds
+      opt truncated และชิ้นยาวกว่า 8 s
+        Q->>E: ตัดชิ้นนั้นให้สั้นลง แล้ว POST /transcribe ใหม่
+      end
       Q-->>U: SSE progress (segment ใหม่)
     end
     Q->>D: transaction: transcripts + segments, job = done

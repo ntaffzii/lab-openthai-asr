@@ -1,5 +1,5 @@
 {
- "note": "Whisper rows measured before PLAN Rev 19 (timestamp tokens and word times made every piece loop on filler); superseded, kept for the record",
+ "note": "Whisper rows measured before PLAN Rev 19 (timestamp tokens and word times made every piece loop on filler); superseded, kept for the record. Also the Turbo web 5 min row measured after Rev 19 but before the Rev 20 re-cut at the token cap",
  "run_date": "2026-12-19",
  "machine": "Ryzen 7 5700X, Docker Desktop (WSL2), 8 threads",
  "rows": [
@@ -397,6 +397,34 @@
    "model_s": 1682.941,
    "job_s": 1700.464,
    "x_realtime": 4.2
+  },
+  {
+   "mode": "web",
+   "minutes": 5.0,
+   "model": "typhoon-whisper-turbo",
+   "options": {
+    "head": "tdt",
+    "int8": false
+   },
+   "status": "done",
+   "poll_s": 430.2,
+   "note": "measured after Rev 19, before the Rev 20 re-cut; superseded",
+   "clips": 20,
+   "sentences": 30,
+   "cer_long": 12.36,
+   "start_matched": 20,
+   "start_median_s": 0.408,
+   "start_p90_s": 1.14,
+   "start_median_signed_s": 0.317,
+   "by_part": [
+    {
+     "minutes": "0-30",
+     "cer": 12.36
+    }
+   ],
+   "model_s": 419.693,
+   "job_s": 420.964,
+   "x_realtime": 0.7
   }
  ]
 }

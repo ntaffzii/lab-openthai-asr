@@ -1,5 +1,5 @@
 {
- "run_date": "2026-12-17",
+ "run_date": "2026-12-24",
  "short_clip_s": 20,
  "sets": {
   "fleurs": {
@@ -398,6 +398,52 @@
       "diff_ci95": [
        -2.584,
        -0.732
+      ],
+      "excludes_zero": true
+     },
+     "long_recut": {
+      "n_clips": 424,
+      "cer": 6.196,
+      "cer_ci95": [
+       5.718,
+       6.736
+      ],
+      "substitutions": 3550,
+      "deletions": 2351,
+      "insertions": 2242,
+      "ref_chars": 131417
+     },
+     "paired_long_recut_vs_openthai": {
+      "clips": 424,
+      "cer_a": 6.196,
+      "cer_b": 7.849,
+      "diff": -1.653,
+      "diff_ci95": [
+       -2.115,
+       -1.106
+      ],
+      "excludes_zero": true
+     },
+     "all_recut": {
+      "n_clips": 570,
+      "cer": 6.271,
+      "cer_ci95": [
+       5.817,
+       6.762
+      ],
+      "substitutions": 4171,
+      "deletions": 2715,
+      "insertions": 2636,
+      "ref_chars": 151844
+     },
+     "paired_all_recut_vs_openthai": {
+      "clips": 570,
+      "cer_a": 6.271,
+      "cer_b": 7.923,
+      "diff": -1.652,
+      "diff_ci95": [
+       -2.09,
+       -1.13
       ],
       "excludes_zero": true
      }

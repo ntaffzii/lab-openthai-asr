@@ -152,6 +152,25 @@ def test_long_audio_is_cut_into_pieces():
     assert all(b - a <= 300 * 16000 for a, b in spans) and all(p[1] == q[0] for p, q in zip(spans, spans[1:]))
 
 
+@pytest.mark.parametrize("limit_s", [12, 0])  # 0: every piece reports truncated, so the re-cutting must stop by itself
+def test_truncated_pieces_are_cut_shorter(monkeypatch, limit_s):
+    sent = []
+
+    def capped(model, wav_, options):
+        seconds = (len(wav_) - 44) / 2 / 16000
+        sent.append(seconds)
+        return dict(text="คำ", truncated=seconds > limit_s, model_seconds=1.0)
+
+    monkeypatch.setattr(jobs, "engine_transcribe", capped)
+    x = np.random.default_rng(0).normal(0, 0.1, 16000 * 28).astype("float32")
+    results, model_s = jobs.transcribe_span("typhoon-whisper-turbo", {}, x, 0, len(x))
+    ends = [start + length for start, length, *_ in results]
+    assert results[0][0] == 0 and ends[-1] == pytest.approx(28)
+    assert [r[0] for r in results[1:]] == pytest.approx(ends[:-1])  # contiguous
+    assert all(length <= (limit_s or jobs.MIN_RECUT_S) for _, length, *_ in results)
+    assert model_s == len(sent) > len(results)  # discarded decodes are counted
+
+
 def test_several_models_add_more_search_and_events(client):
     r = upload(client, models=["openthai-edge", "typhoon-asr-edge"])
     assert r.status_code == 202 and len(r.json()["job_ids"]) == 2

@@ -1,5 +1,5 @@
 {
- "run_date": "2026-12-19",
+ "run_date": "2026-12-24",
  "machine": "Ryzen 7 5700X, Docker Desktop (WSL2), 8 threads",
  "source": "bench/long_audio.py: FLEURS th_th test clips joined with 1 s of silence; web rows use the app's 28 s pieces",
  "rows": [
@@ -289,24 +289,24 @@
     "int8": false
    },
    "status": "done",
-   "poll_s": 430.2,
-   "note": "",
+   "poll_s": 470.3,
+   "note": "Rev 20: re-cut at the token cap; scoring scripts ran at the same time",
    "clips": 20,
-   "sentences": 30,
-   "cer_long": 12.36,
+   "sentences": 32,
+   "cer_long": 8.45,
    "start_matched": 20,
-   "start_median_s": 0.408,
-   "start_p90_s": 1.14,
-   "start_median_signed_s": 0.317,
+   "start_median_s": 0.38,
+   "start_p90_s": 1.002,
+   "start_median_signed_s": 0.38,
    "by_part": [
     {
      "minutes": "0-30",
-     "cer": 12.36
+     "cer": 8.45
     }
    ],
-   "model_s": 419.693,
-   "job_s": 420.964,
-   "x_realtime": 0.7
+   "model_s": 464.25,
+   "job_s": 465.779,
+   "x_realtime": 0.6
   },
   {
    "mode": "direct",

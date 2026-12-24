@@ -2,13 +2,16 @@
 
   python whisper_summary.py [--out /results/phase2_whisper.json]
 
-Whisper (faster-whisper int8, greedy, temperature 0) stops early or repeats itself on clips close to its 30 s window,
-so every system is scored twice on the same clips: all clips, and only clips shorter than SHORT_S. Differences against
-OpenThai are paired bootstraps (paired.py) on the short clips. Everything goes through score.py.
+Whisper (faster-whisper int8, greedy, temperature 0) stops at 224 tokens per 30 s window, so a long clip of fast speech
+loses its ending when the whole clip is sent in one piece. Every system is therefore scored on the same clips three ways:
+all clips, only clips shorter than SHORT_S, and only the rest. Differences against OpenThai are paired bootstraps
+(paired.py). Where <run with _int8recut_>.hyps.jsonl exists (long clips decoded again the way the web does, re-cutting
+truncated pieces), it is scored on the long clips and on all clips too. Everything goes through score.py.
 """
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 
@@ -46,7 +49,7 @@ def score(run, manifest):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="/results/phase2_whisper.json")
-    out = {"run_date": "2026-12-17", "short_clip_s": SHORT_S, "sets": {}}
+    out = {"run_date": "2026-12-24", "short_clip_s": SHORT_S, "sets": {}}
     for name, (folder, systems) in SETS.items():
         full = f"/datasets/{folder}/manifest.jsonl"
         parts = {"all": full, "short": f"/tmp/{name}_short.jsonl", "long": f"/tmp/{name}_long.jsonl"}
@@ -65,6 +68,12 @@ def main():
                 merged = run.replace("_int8_", "_int8ts20_")
                 row["long_with_timestamps"] = score(merged, parts["long"])
                 row["paired_short_vs_openthai"] = json.loads(py("paired.py", f"{RAW}/{run}.hyps.jsonl", f"{RAW}/{systems[0][1]}.hyps.jsonl", parts["short"]).splitlines()[-1])
+                recut = run.replace("_int8_", "_int8recut_")
+                if os.path.exists(f"{RAW}/{recut}.hyps.jsonl"):
+                    row["long_recut"] = score(recut, parts["long"])
+                    row["paired_long_recut_vs_openthai"] = json.loads(py("paired.py", f"{RAW}/{recut}.hyps.jsonl", f"{RAW}/{systems[0][1]}.hyps.jsonl", parts["long"]).splitlines()[-1])
+                    row["all_recut"] = score(recut, parts["all"])
+                    row["paired_all_recut_vs_openthai"] = json.loads(py("paired.py", f"{RAW}/{recut}.hyps.jsonl", f"{RAW}/{systems[0][1]}.hyps.jsonl", parts["all"]).splitlines()[-1])
             rows.append(row)
         out["sets"][name] = {"clips": counts, "rows": rows}
     json.dump(out, open(ap.parse_args().out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
