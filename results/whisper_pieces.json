@@ -1,0 +1,124 @@
+[
+ {
+  "minutes": 1.0,
+  "model": "typhoon-whisper-turbo",
+  "piece_s": 28.0,
+  "timestamps": true,
+  "pieces": 3,
+  "cer": 104.45,
+  "seconds": 69.8,
+  "longest_piece_text_chars": 468,
+  "median_piece_text_chars": 454
+ },
+ {
+  "minutes": 1.0,
+  "model": "typhoon-whisper-turbo",
+  "piece_s": 28.0,
+  "kind": "text",
+  "pieces": 3,
+  "cer": 6.49,
+  "seconds": 19.8,
+  "longest_piece_text_chars": 246,
+  "median_piece_text_chars": 231
+ },
+ {
+  "minutes": 1.0,
+  "model": "typhoon-whisper-turbo",
+  "piece_s": 28.0,
+  "kind": "tsfb",
+  "pieces": 3,
+  "cer": 52.69,
+  "seconds": 196.5,
+  "longest_piece_text_chars": 329,
+  "median_piece_text_chars": 256
+ },
+ {
+  "minutes": 5.0,
+  "model": "typhoon-whisper-turbo",
+  "piece_s": 28.0,
+  "kind": "ts",
+  "pieces": 12,
+  "cer": 23.74,
+  "seconds": 332.4,
+  "longest_piece_text_chars": 467,
+  "median_piece_text_chars": 263
+ },
+ {
+  "minutes": 5.0,
+  "model": "typhoon-whisper-turbo",
+  "piece_s": 120.0,
+  "kind": "ts",
+  "pieces": 3,
+  "cer": 27.2,
+  "seconds": 142.3,
+  "longest_piece_text_chars": 1187,
+  "median_piece_text_chars": 1132
+ },
+ {
+  "minutes": 5.0,
+  "model": "typhoon-whisper-turbo",
+  "piece_s": 60.0,
+  "kind": "ts",
+  "pieces": 6,
+  "cer": 31.5,
+  "seconds": 210.2,
+  "longest_piece_text_chars": 866,
+  "median_piece_text_chars": 648
+ },
+ {
+  "minutes": 5.0,
+  "model": "typhoon-whisper-turbo",
+  "piece_s": 120.0,
+  "kind": "tok",
+  "pieces": 3,
+  "cer": 49.28,
+  "seconds": 143.3,
+  "longest_piece_text_chars": 1630,
+  "median_piece_text_chars": 1235
+ },
+ {
+  "minutes": 5.0,
+  "model": "typhoon-whisper-turbo",
+  "piece_s": 60.0,
+  "kind": "tok",
+  "pieces": 6,
+  "cer": 36.31,
+  "seconds": 172.6,
+  "longest_piece_text_chars": 894,
+  "median_piece_text_chars": 772
+ },
+ {
+  "minutes": 5.0,
+  "model": "typhoon-whisper-turbo",
+  "piece_s": 310.0,
+  "kind": "tok",
+  "pieces": 1,
+  "cer": 21.42,
+  "seconds": 90.7,
+  "longest_piece_text_chars": 2989,
+  "median_piece_text_chars": 2989
+ },
+ {
+  "minutes": 5.0,
+  "model": "typhoon-whisper-turbo",
+  "piece_s": 28.0,
+  "kind": "text",
+  "pieces": 12,
+  "cer": 12.61,
+  "seconds": 84.4,
+  "longest_piece_text_chars": 260,
+  "median_piece_text_chars": 239
+ },
+ {
+  "minutes": 5.0,
+  "model": "typhoon-whisper-turbo",
+  "piece_s": 28.0,
+  "kind": "ts",
+  "pieces": 12,
+  "words_not_spelling_text": 0,
+  "cer": 12.61,
+  "seconds": 413.8,
+  "longest_piece_text_chars": 260,
+  "median_piece_text_chars": 239
+ }
+]

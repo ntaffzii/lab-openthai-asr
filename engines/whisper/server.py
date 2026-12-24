@@ -3,6 +3,8 @@
 The checkpoints are converted once by convert.py into /cache/derived/ct2/<id>-int8 (source.json records the revision).
 Decoding mirrors the model cards' Hugging Face pipeline as closely as faster-whisper allows: language th, greedy
 (beam 1) unless options.beam, temperature 0 (no fallback), no previous-text conditioning, no VAD.
+Timestamp tokens are never generated: with them (and with word times) a piece that ends in silence loops on filler
+(PLAN Rev 19). Text comes from a plain decode; word times from a second decode, cut at the length of that text.
 """
 
 import json
@@ -83,23 +85,39 @@ def transcribe(
         except Exception as e:
             raise HTTPException(503, f"model failed to load: {e}")
         t0 = time.perf_counter()
-        segs, info = m.transcribe(
-            audio,
-            language="th",
-            task="transcribe",
-            beam_size=beam,
-            temperature=[0.0, 0.2, 0.4, 0.6, 0.8, 1.0] if opts.get("fallback") else 0.0,  # faster-whisper's own guard against loops
-            condition_on_previous_text=False,
-            vad_filter=False,
-            without_timestamps=not want_ts,
-            word_timestamps=want_ts,
-        )
-        segs = list(segs)  # the generator does the decoding: consume it inside the timed block
+
+        def decode(words: bool):
+            segs, _ = m.transcribe(
+                audio,
+                language="th",
+                task="transcribe",
+                beam_size=beam,
+                temperature=[0.0, 0.2, 0.4, 0.6, 0.8, 1.0] if opts.get("fallback") else 0.0,  # faster-whisper's own guard against loops
+                condition_on_previous_text=False,
+                vad_filter=False,
+                without_timestamps=True,
+                word_timestamps=words,
+            )
+            return list(segs)  # the generator does the decoding: consume it inside the timed block
+
+        text_segs = decode(False)
+        text = "".join(s.text for s in text_segs).strip()
+        words = []
+        if want_ts:
+            # The word-timestamp decode of the same audio spells the same text plus a made-up tail after the speech ends
+            # ("สวัสดีครับ", "อ่ะ", or one word repeated to the token limit): keep only as many words as the clean text has.
+            keep, n = [], len(text.replace(" ", ""))
+            for s in decode(True):
+                keep += s.words or []
+            for w in keep:
+                if n <= 0:
+                    break
+                words.append([w.word, round(w.start, 3), round(w.end, 3), round(w.probability, 3)])
+                n -= len(w.word.replace(" ", ""))
         dt = time.perf_counter() - t0
-    words = [[w.word, round(w.start, 3), round(w.end, 3), round(w.probability, 3)] for s in segs for w in (s.words or [])]
     return dict(
         model=model,
-        text="".join(s.text for s in segs).strip(),
+        text=text,
         words=words,
         model_seconds=round(dt, 4),
         notes=[] if want_ts else ["no timestamps requested"],
