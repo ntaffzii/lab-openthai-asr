@@ -295,5 +295,6 @@ def test_benchmark_page_with_and_without_results(client, monkeypatch, tmp_path):
         assert "คลิปที่ผิดมากที่สุด" in client.get("/benchmark").text
         assert "Typhoon Whisper เทียบ OpenThai" in client.get("/benchmark").text
         assert "ไฟล์ยาว: บันไดความยาว" in client.get("/benchmark").text
+        assert "OpenThai Edge ตามจำนวน threads" in client.get("/benchmark").text
     monkeypatch.setattr(app, "RESULTS", tmp_path)
     assert "ยังไม่มีผล" in client.get("/benchmark").text

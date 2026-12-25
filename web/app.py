@@ -148,6 +148,27 @@ def length_ladder(doc: dict) -> dict:
                 direct=sorted(direct, key=lambda r: (r["minutes"], r["system"])))
 
 
+def speed_tables(res: dict) -> dict:
+    """phase4_speed.json as the OpenThai threads grid, one row per other setting, and Docker against native."""
+    http = [r for r in res["rows"] if r["kind"] == "http"]
+    edge = [r for r in http if r["model"] == "openthai-edge"]
+    threads = sorted({r["threads"] for r in edge})
+    grid = []
+    for head in ("tdt", "ctc"):
+        for int8 in (False, True):
+            cells = {r["threads"]: r for r in edge if (r["options"]["head"], r["options"]["int8"]) == (head, int8)}
+            if cells:
+                grid.append(dict(label=f"{head.upper()}, {'int8' if int8 else 'fp32'}", cells=[cells.get(t) for t in threads],
+                                 ram=max(r["peak_rss_gb"] for r in cells.values())))
+    others = [dict(r, label=models.MODELS[r["model"]]["label"], beam=r["options"].get("beam"), words=r["options"].get("timestamps", False))
+              for r in http if r["model"] != "openthai-edge"]
+    native = {}
+    for r in res["rows"]:
+        if r["kind"] == "native":
+            native.setdefault(r["head"].upper(), {})[r["where"]] = r
+    return dict(threads=threads, grid=grid, others=others, native=native, machine=res["machine"])
+
+
 def benchmark_details(analysis: dict, speed: dict, rows: list) -> dict:
     """The tables under the charts; each one is empty when its result file is missing."""
     reported = {"fleurs": (read("phase1_fleurs_th_test.json") or {}).get("reported_by_iapp", {}),
@@ -171,8 +192,9 @@ def benchmark_details(analysis: dict, speed: dict, rows: list) -> dict:
     if whisper:  # same order as DATASETS, with the page's labels
         whisper = [dict(label=label, **whisper["sets"][key]) for key, label in DATASETS if key in whisper["sets"]]
     ladder = read("phase3_length.json")
+    phase4 = read("phase4_speed.json")
     return dict(claims=claims, variants=variants, categories=categories, worst=worst, pieces=read("piece_length.json"), whisper=whisper,
-                ladder=length_ladder(ladder) if ladder else None,
+                ladder=length_ladder(ladder) if ladder else None, speeds=speed_tables(phase4) if phase4 else None,
                 machine=meta.get("machine"), datasets=meta.get("datasets"))
 
 

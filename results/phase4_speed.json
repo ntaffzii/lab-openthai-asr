@@ -1,0 +1,653 @@
+{
+  "run_date": "2026-12-25",
+  "machine": "Ryzen 7 5700X (8 cores / 16 threads), 32 GB RAM, Docker on WSL2, CPU only",
+  "dataset": "google/fleurs th_th test: first 203 clips (edge models) or first 23 (Whisper), 3 warm-up clips not timed (native rows time all 203)",
+  "note": "x_realtime = audio seconds / model seconds, one clip at a time; median of x_runs. peak_rss_gb = engine process, fresh container per run. load_before_max = host CPU % just before each run (other programs and containers of the user stayed running).",
+  "rows": [
+    {
+      "kind": "http",
+      "model": "openthai-edge",
+      "threads": 1,
+      "options": {
+        "head": "tdt",
+        "int8": false,
+        "threads": 1
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 61.0,
+      "x_runs": [
+        59.8,
+        62.3
+      ],
+      "median_s": 0.1762,
+      "p90_s": 0.3222,
+      "empty": 0,
+      "load_before_max": 29.7,
+      "peak_rss_gb": 0.793
+    },
+    {
+      "kind": "http",
+      "model": "openthai-edge",
+      "threads": 4,
+      "options": {
+        "head": "tdt",
+        "int8": false,
+        "threads": 4
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 68.6,
+      "x_runs": [
+        68.9,
+        68.2
+      ],
+      "median_s": 0.1654,
+      "p90_s": 0.2646,
+      "empty": 0,
+      "load_before_max": 16.1,
+      "peak_rss_gb": 0.794
+    },
+    {
+      "kind": "http",
+      "model": "openthai-edge",
+      "threads": 8,
+      "options": {
+        "head": "tdt",
+        "int8": false,
+        "threads": 8
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 67.0,
+      "x_runs": [
+        68.1,
+        66.0
+      ],
+      "median_s": 0.1721,
+      "p90_s": 0.2716,
+      "empty": 0,
+      "load_before_max": 19.5,
+      "peak_rss_gb": 0.795
+    },
+    {
+      "kind": "http",
+      "model": "openthai-edge",
+      "threads": 16,
+      "options": {
+        "head": "tdt",
+        "int8": false,
+        "threads": 16
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 51.4,
+      "x_runs": [
+        51.1,
+        51.7
+      ],
+      "median_s": 0.224,
+      "p90_s": 0.3271,
+      "empty": 0,
+      "load_before_max": 14.9,
+      "peak_rss_gb": 0.796
+    },
+    {
+      "kind": "http",
+      "model": "openthai-edge",
+      "threads": 1,
+      "options": {
+        "head": "tdt",
+        "int8": true,
+        "threads": 1
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 75.2,
+      "x_runs": [
+        73.8,
+        76.5
+      ],
+      "median_s": 0.1464,
+      "p90_s": 0.2454,
+      "empty": 0,
+      "load_before_max": 18.7,
+      "peak_rss_gb": 0.76
+    },
+    {
+      "kind": "http",
+      "model": "openthai-edge",
+      "threads": 4,
+      "options": {
+        "head": "tdt",
+        "int8": true,
+        "threads": 4
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 80.8,
+      "x_runs": [
+        78.9,
+        82.6
+      ],
+      "median_s": 0.1441,
+      "p90_s": 0.2134,
+      "empty": 0,
+      "load_before_max": 20.1,
+      "peak_rss_gb": 0.759
+    },
+    {
+      "kind": "http",
+      "model": "openthai-edge",
+      "threads": 8,
+      "options": {
+        "head": "tdt",
+        "int8": true,
+        "threads": 8
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 74.1,
+      "x_runs": [
+        79.7,
+        68.5
+      ],
+      "median_s": 0.158,
+      "p90_s": 0.2395,
+      "empty": 0,
+      "load_before_max": 25.1,
+      "peak_rss_gb": 0.759
+    },
+    {
+      "kind": "http",
+      "model": "openthai-edge",
+      "threads": 16,
+      "options": {
+        "head": "tdt",
+        "int8": true,
+        "threads": 16
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 53.9,
+      "x_runs": [
+        54.3,
+        53.5
+      ],
+      "median_s": 0.2187,
+      "p90_s": 0.2961,
+      "empty": 0,
+      "load_before_max": 19.5,
+      "peak_rss_gb": 0.761
+    },
+    {
+      "kind": "http",
+      "model": "openthai-edge",
+      "threads": 1,
+      "options": {
+        "head": "ctc",
+        "int8": false,
+        "threads": 1
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 71.3,
+      "x_runs": [
+        71.6,
+        71.1
+      ],
+      "median_s": 0.1535,
+      "p90_s": 0.2629,
+      "empty": 0,
+      "load_before_max": 14.7,
+      "peak_rss_gb": 0.784
+    },
+    {
+      "kind": "http",
+      "model": "openthai-edge",
+      "threads": 4,
+      "options": {
+        "head": "ctc",
+        "int8": false,
+        "threads": 4
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 88.2,
+      "x_runs": [
+        82.5,
+        93.9
+      ],
+      "median_s": 0.1325,
+      "p90_s": 0.1982,
+      "empty": 0,
+      "load_before_max": 28.7,
+      "peak_rss_gb": 0.773
+    },
+    {
+      "kind": "http",
+      "model": "openthai-edge",
+      "threads": 8,
+      "options": {
+        "head": "ctc",
+        "int8": false,
+        "threads": 8
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 85.3,
+      "x_runs": [
+        81.1,
+        89.6
+      ],
+      "median_s": 0.136,
+      "p90_s": 0.1972,
+      "empty": 0,
+      "load_before_max": 25.6,
+      "peak_rss_gb": 0.78
+    },
+    {
+      "kind": "http",
+      "model": "openthai-edge",
+      "threads": 16,
+      "options": {
+        "head": "ctc",
+        "int8": false,
+        "threads": 16
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 62.1,
+      "x_runs": [
+        58.5,
+        65.8
+      ],
+      "median_s": 0.1883,
+      "p90_s": 0.2696,
+      "empty": 0,
+      "load_before_max": 30.4,
+      "peak_rss_gb": 0.784
+    },
+    {
+      "kind": "http",
+      "model": "openthai-edge",
+      "threads": 1,
+      "options": {
+        "head": "ctc",
+        "int8": true,
+        "threads": 1
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 88.0,
+      "x_runs": [
+        86.6,
+        89.4
+      ],
+      "median_s": 0.1245,
+      "p90_s": 0.2162,
+      "empty": 0,
+      "load_before_max": 26.6,
+      "peak_rss_gb": 0.751
+    },
+    {
+      "kind": "http",
+      "model": "openthai-edge",
+      "threads": 4,
+      "options": {
+        "head": "ctc",
+        "int8": true,
+        "threads": 4
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 98.9,
+      "x_runs": [
+        95.8,
+        102.1
+      ],
+      "median_s": 0.1177,
+      "p90_s": 0.1741,
+      "empty": 0,
+      "load_before_max": 19.2,
+      "peak_rss_gb": 0.748
+    },
+    {
+      "kind": "http",
+      "model": "openthai-edge",
+      "threads": 8,
+      "options": {
+        "head": "ctc",
+        "int8": true,
+        "threads": 8
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 85.2,
+      "x_runs": [
+        74.4,
+        96.1
+      ],
+      "median_s": 0.1401,
+      "p90_s": 0.2039,
+      "empty": 0,
+      "load_before_max": 15.8,
+      "peak_rss_gb": 0.749
+    },
+    {
+      "kind": "http",
+      "model": "openthai-edge",
+      "threads": 16,
+      "options": {
+        "head": "ctc",
+        "int8": true,
+        "threads": 16
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 62.6,
+      "x_runs": [
+        61.6,
+        63.6
+      ],
+      "median_s": 0.1854,
+      "p90_s": 0.2653,
+      "empty": 0,
+      "load_before_max": 27.7,
+      "peak_rss_gb": 0.76
+    },
+    {
+      "kind": "http",
+      "model": "typhoon-asr-edge",
+      "threads": 8,
+      "options": {
+        "head": "tdt",
+        "timestamps": false
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 49.5,
+      "x_runs": [
+        47.1,
+        51.9
+      ],
+      "median_s": 0.2172,
+      "p90_s": 0.4022,
+      "empty": 0,
+      "load_before_max": 15.9,
+      "peak_rss_gb": 1.205
+    },
+    {
+      "kind": "http",
+      "model": "typhoon-asr-edge",
+      "threads": 8,
+      "options": {
+        "head": "tdt",
+        "timestamps": true
+      },
+      "clips": 200,
+      "audio_s": 2445.5,
+      "x_realtime": 56.1,
+      "x_runs": [
+        52.8,
+        59.4
+      ],
+      "median_s": 0.2009,
+      "p90_s": 0.313,
+      "empty": 0,
+      "load_before_max": 28.7,
+      "peak_rss_gb": 1.209
+    },
+    {
+      "kind": "native",
+      "where": "docker",
+      "head": "tdt",
+      "threads": 8,
+      "clips": 203,
+      "audio_s": 2471.5,
+      "x_realtime": 68.0,
+      "x_runs": [
+        68.0,
+        65.1,
+        73.4
+      ],
+      "median_s": 0.1691,
+      "p90_s": 0.2438,
+      "empty": 0,
+      "load_before_max": 15.6
+    },
+    {
+      "kind": "native",
+      "where": "native",
+      "head": "tdt",
+      "threads": 8,
+      "clips": 203,
+      "audio_s": 2471.5,
+      "x_realtime": 104.4,
+      "x_runs": [
+        92.4,
+        104.4,
+        105.5
+      ],
+      "median_s": 0.1023,
+      "p90_s": 0.1999,
+      "empty": 0,
+      "load_before_max": 30.7
+    },
+    {
+      "kind": "native",
+      "where": "docker",
+      "head": "ctc",
+      "threads": 8,
+      "clips": 203,
+      "audio_s": 2471.5,
+      "x_realtime": 81.0,
+      "x_runs": [
+        81.0,
+        95.3,
+        79.3
+      ],
+      "median_s": 0.1403,
+      "p90_s": 0.2094,
+      "empty": 0,
+      "load_before_max": 13.0
+    },
+    {
+      "kind": "native",
+      "where": "native",
+      "head": "ctc",
+      "threads": 8,
+      "clips": 203,
+      "audio_s": 2471.5,
+      "x_realtime": 131.1,
+      "x_runs": [
+        131.1,
+        160.8,
+        115.4
+      ],
+      "median_s": 0.0824,
+      "p90_s": 0.1385,
+      "empty": 0,
+      "load_before_max": 33.1
+    },
+    {
+      "kind": "http",
+      "model": "typhoon-whisper-turbo",
+      "threads": 8,
+      "options": {
+        "beam": 1
+      },
+      "clips": 20,
+      "audio_s": 283.4,
+      "x_realtime": 2.2,
+      "x_runs": [
+        2.2,
+        2.3
+      ],
+      "median_s": 6.2156,
+      "p90_s": 7.0767,
+      "empty": 0,
+      "load_before_max": 35.2,
+      "peak_rss_gb": 1.259
+    },
+    {
+      "kind": "http",
+      "model": "typhoon-whisper-turbo",
+      "threads": 8,
+      "options": {
+        "beam": 5
+      },
+      "clips": 20,
+      "audio_s": 283.4,
+      "x_realtime": 2.0,
+      "x_runs": [
+        2.0
+      ],
+      "median_s": 7.0559,
+      "p90_s": 8.0556,
+      "empty": 0,
+      "load_before_max": 17.0,
+      "peak_rss_gb": 1.255
+    },
+    {
+      "kind": "http",
+      "model": "typhoon-whisper-turbo",
+      "threads": 16,
+      "options": {
+        "beam": 1
+      },
+      "clips": 20,
+      "audio_s": 283.4,
+      "x_realtime": 1.5,
+      "x_runs": [
+        1.5
+      ],
+      "median_s": 8.6304,
+      "p90_s": 11.8216,
+      "empty": 0,
+      "load_before_max": 14.9,
+      "peak_rss_gb": 1.262
+    },
+    {
+      "kind": "http",
+      "model": "typhoon-whisper-turbo",
+      "threads": 16,
+      "options": {
+        "beam": 5
+      },
+      "clips": 20,
+      "audio_s": 283.4,
+      "x_realtime": 1.0,
+      "x_runs": [
+        1.0
+      ],
+      "median_s": 13.7116,
+      "p90_s": 21.6161,
+      "empty": 0,
+      "load_before_max": 13.8,
+      "peak_rss_gb": 1.251
+    },
+    {
+      "kind": "http",
+      "model": "typhoon-whisper-turbo",
+      "threads": 8,
+      "options": {
+        "beam": 1,
+        "timestamps": true
+      },
+      "clips": 20,
+      "audio_s": 283.4,
+      "x_realtime": 0.4,
+      "x_runs": [
+        0.4
+      ],
+      "median_s": 36.5933,
+      "p90_s": 45.1974,
+      "empty": 0,
+      "load_before_max": 16.4,
+      "peak_rss_gb": 1.266
+    },
+    {
+      "kind": "http",
+      "model": "typhoon-whisper-large-v3",
+      "threads": 8,
+      "options": {
+        "beam": 1,
+        "timestamps": false
+      },
+      "clips": 20,
+      "audio_s": 283.4,
+      "x_realtime": 1.3,
+      "x_runs": [
+        1.3,
+        1.3
+      ],
+      "median_s": 10.4349,
+      "p90_s": 15.3236,
+      "empty": 0,
+      "load_before_max": 11.9,
+      "peak_rss_gb": 2.361
+    },
+    {
+      "kind": "http",
+      "model": "typhoon-whisper-large-v3",
+      "threads": 8,
+      "options": {
+        "beam": 1,
+        "timestamps": true
+      },
+      "clips": 20,
+      "audio_s": 283.4,
+      "x_realtime": 0.3,
+      "x_runs": [
+        0.3
+      ],
+      "median_s": 40.9965,
+      "p90_s": 58.8155,
+      "empty": 0,
+      "load_before_max": 17.1,
+      "peak_rss_gb": 2.388
+    },
+    {
+      "kind": "http",
+      "model": "typhoon-isan-whisper",
+      "threads": 8,
+      "options": {
+        "beam": 1,
+        "timestamps": false
+      },
+      "clips": 20,
+      "audio_s": 283.4,
+      "x_realtime": 2.2,
+      "x_runs": [
+        2.2,
+        2.3
+      ],
+      "median_s": 5.8051,
+      "p90_s": 8.9326,
+      "empty": 0,
+      "load_before_max": 12.3,
+      "peak_rss_gb": 1.332
+    },
+    {
+      "kind": "http",
+      "model": "typhoon-isan-whisper",
+      "threads": 8,
+      "options": {
+        "beam": 1,
+        "timestamps": true
+      },
+      "clips": 20,
+      "audio_s": 283.4,
+      "x_realtime": 0.5,
+      "x_runs": [
+        0.5
+      ],
+      "median_s": 29.5234,
+      "p90_s": 43.4161,
+      "empty": 0,
+      "load_before_max": 13.3,
+      "peak_rss_gb": 1.347
+    }
+  ]
+}

@@ -6,7 +6,7 @@ Status: web slices 1-4 and the main benchmarks are done (`PLAN.md` progress tabl
 
 - `web/` — Python 3.12, FastAPI + Jinja2, SQLite (`sqlite3` stdlib, no ORM), in-process job queue, SSE. UI: Tailwind v4 (standalone CLI, no Node) + Basecoat (shadcn in plain HTML) + Lucide SVG + Chart.js
 - `engines/{onnx,nemo,whisper}/` — one HTTP service per runtime, identical contract (`POST /transcribe`, `GET /health`, `GET /models`). onnx = OpenThai (onnxruntime); nemo = Typhoon ASR Edge (+ OpenThai `.nemo` for parity); whisper = Typhoon Whisper Turbo / Large-v3 / Isan (faster-whisper int8)
-- `bench/` — dataset prep, model matrix runner, `score.py`, `analyze.py`, long-audio tests (run via compose profile `bench`)
+- `bench/` — dataset prep, model matrix runner, `score.py`, `analyze.py`, long-audio tests (run via compose profile `bench`); `speed.py` runs on the host (Phase 4 speed/RAM, needs docker and `uv`)
 - `results/` — benchmark JSON (bind mount, source of truth for every number in `REPORT.md` and the Benchmark page)
 - `docs/` — specs `01`–`05`; `PLAN.md` — decision log (do not rewrite history, append a Rev)
 
