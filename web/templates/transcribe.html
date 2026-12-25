@@ -13,6 +13,11 @@
           <button type="button" class="btn" data-variant="outline" id="choose">{{ icon('upload') }} เลือกไฟล์</button>
           <button type="button" class="btn" data-variant="outline" id="record">{{ icon('mic') }} <span class="tabular-nums">อัดจากไมค์</span></button>
         </div>
+        <div id="mic" class="w-full max-w-sm text-center text-sm" hidden>
+          <p class="text-muted-foreground mb-1 break-words"></p>
+          <div class="bg-muted h-1.5 overflow-hidden rounded-full" role="meter" aria-label="ระดับเสียงจากไมค์" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="bg-primary h-full w-0"></div></div>
+          <p class="text-destructive mt-1" role="status"></p>
+        </div>
       </div>
       <h2 class="mt-6 mb-2 font-semibold">โมเดล <span class="text-muted-foreground text-sm font-normal">เลือกได้หลายตัว ถอดทีละตัว</span></h2>
       {% with preset=true, eta=true %}{% include "_models.html" %}{% endwith %}
