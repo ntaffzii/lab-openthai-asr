@@ -1,0 +1,29 @@
+# Exact versions of the image that produced the results in results/*.json (uv pip freeze). Installed with --no-deps.
+# To upgrade: change versions here, rebuild, rerun the engine checks, then freeze again.
+anyio==4.16.0
+certifi==2026.11.20
+cffi==2.1.1
+click==8.5.1
+filelock==4.6.1
+fsspec==2026.9.0
+h11==0.16.0
+hf-xet==1.8.2
+httpcore==1.0.9
+httpcore2==2.18.1
+httpx==0.29.0
+httpx2==2.18.1
+huggingface-hub==2.7.0
+idna==3.22
+jiwer==4.0.0
+numpy==2.5.5
+packaging==26.4
+pyarrow==26.0.1
+pycparser==3.12
+pythainlp==5.4.1
+pyyaml==6.0.5
+rapidfuzz==3.14.7
+soundfile==0.14.0
+soxr==1.2.0
+tqdm==4.70.2
+truststore==0.10.5
+typing-extensions==4.16.0

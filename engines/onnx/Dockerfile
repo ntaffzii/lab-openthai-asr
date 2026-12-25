@@ -1,13 +1,13 @@
 # engine-onnx: build context is ./engines (see compose.yaml)
-FROM python:3.12-slim
+FROM python:3.12.14-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9
 
 RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir uv
+RUN pip install --no-cache-dir uv==0.13.16
 ENV UV_HTTP_TIMEOUT=600 UV_LINK_MODE=copy
 
-# onnx is needed only by quantize (int8). onnxruntime version is the one smoke-tested on 2026-12-16; iApp's edge_onnx.py does not pin its dependencies.
-RUN uv pip install --system --no-cache onnxruntime==1.32.0 onnx==1.23.2 sentencepiece soundfile numpy \
-      fastapi "uvicorn[standard]" python-multipart huggingface_hub
+# onnx is needed only by quantize (int8). iApp's edge_onnx.py does not pin its dependencies.
+COPY onnx/requirements.lock /tmp/requirements.lock
+RUN uv pip install --system --no-cache --no-deps -r /tmp/requirements.lock
 
 WORKDIR /app
 COPY common.py /app/common.py

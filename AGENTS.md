@@ -36,7 +36,7 @@ python score.py --selftest                    # also: analyze.py / asr.py / long
 - `web` is the only component that decodes/cuts audio (PyAV). Engines receive WAV 16 kHz mono pieces and never touch the DB. An engine may answer `"truncated": true` (Whisper hit its 224-token cap, the ending is missing); `web` then cuts that piece shorter and decodes again, down to 8 s (`web/jobs.py`).
 - Timestamps: engines return `[[text, start_s, end_s, confidence|null], ...]` relative to the piece; `web` adds the piece offset. Times are seconds (float); DB stores ISO-8601 UTC, UI renders Thai time (`th-TH`, Buddhist calendar via `Intl`).
 - All Thai text is NFC-normalised on the way in and out. Never `str.split(" ")` Thai; use `pythainlp` for segmentation.
-- Pin every dependency and every Hugging Face revision; model repos are downloaded into the `hf-cache` volume, never into the image.
+- Pin every dependency (each Dockerfile installs its `requirements.lock` with `--no-deps`: a new package needs its own dependencies added to the lock too) and every Hugging Face revision; model repos are downloaded into the `hf-cache` volume, never into the image.
 
 ## Hard Constraints
 

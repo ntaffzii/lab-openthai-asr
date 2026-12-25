@@ -1,9 +1,9 @@
 # one-off image: convert Whisper checkpoints to CTranslate2 int8. Build context ./engines
-FROM python:3.12-slim
-RUN pip install --no-cache-dir uv
+FROM python:3.12.14-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9
+RUN pip install --no-cache-dir uv==0.13.16
 ENV UV_HTTP_TIMEOUT=600 UV_LINK_MODE=copy
-RUN uv pip install --system --no-cache torch --index-url https://download.pytorch.org/whl/cpu
-RUN uv pip install --system --no-cache "transformers>=4.45,<5" ctranslate2 safetensors sentencepiece protobuf numpy
+COPY whisper/requirements.convert.lock /tmp/requirements.lock
+RUN uv pip install --system --no-cache --no-deps --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match -r /tmp/requirements.lock
 WORKDIR /app
 COPY whisper/convert.py /app/convert.py
 ENV HF_HOME=/cache PYTHONUNBUFFERED=1
