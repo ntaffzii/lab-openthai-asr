@@ -70,7 +70,14 @@ def init():
             con.executescript("ALTER TABLE recordings ADD COLUMN note TEXT; PRAGMA user_version=2;")
         if con.execute("PRAGMA user_version").fetchone()[0] == 2:  # v3: the user's corrected reference
             con.executescript(REFERENCE_SCHEMA + "PRAGMA user_version=3;")
-        # a restart interrupted the running job: start it again from the first piece
+    requeue_running()  # a restart interrupted the running job
+    for stale in (DATA / "tmp").glob("*.upload"):  # the web stopped in the middle of an upload
+        stale.unlink(missing_ok=True)
+
+
+def requeue_running():
+    """Start an interrupted job again from the first piece. Only safe while the single worker is not inside a job."""
+    with db() as con:
         con.execute("UPDATE jobs SET status='queued', pieces_done=0 WHERE status='running'")
 
 

@@ -18,6 +18,7 @@ import segment
 import store
 
 MIN_RECUT_S = 8.0  # a truncated piece this short is kept as it is (the model is most likely looping)
+RETRY_S = 5.0  # pause after an error of the queue itself (locked database, full disk) before going on
 
 wake = threading.Event()
 log = logging.getLogger("jobs")
@@ -134,19 +135,33 @@ def release(rid: str):
         store.wav_path(rid).unlink(missing_ok=True)
 
 
+def step():
+    """Run the next queued job, or wait a little when there is none."""
+    job = store.next_job()
+    if job is None:
+        wake.wait(timeout=2)
+        wake.clear()
+        return
+    try:
+        run(job)
+    except Exception as e:  # any failure must end up on the job
+        log.exception("job %s failed", job["id"])
+        store.fail_job(job["id"], str(e)[:500])
+    release(job["recording_id"])
+
+
 def worker():
+    interrupted = False
     while True:
-        job = store.next_job()
-        if job is None:
-            wake.wait(timeout=2)
-            wake.clear()
-            continue
         try:
-            run(job)
-        except Exception as e:  # any failure must end up on the job, not kill the worker
-            log.exception("job %s failed", job["id"])
-            store.fail_job(job["id"], str(e)[:500])
-        release(job["recording_id"])
+            if interrupted:  # the error may have left a job marked running with nobody working on it
+                store.requeue_running()
+                interrupted = False
+            step()
+        except Exception:  # the only worker thread must never die: nothing would be transcribed until a restart
+            log.exception("job queue error, retrying in %s s", RETRY_S)
+            interrupted = True
+            time.sleep(RETRY_S)
 
 
 def start():

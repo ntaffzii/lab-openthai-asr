@@ -5,6 +5,7 @@
 
 import io
 import os
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -298,3 +299,38 @@ def test_benchmark_page_with_and_without_results(client, monkeypatch, tmp_path):
         assert "OpenThai Edge ตามจำนวน threads" in client.get("/benchmark").text
     monkeypatch.setattr(app, "RESULTS", tmp_path)
     assert "ยังไม่มีผล" in client.get("/benchmark").text
+
+
+def fail_once(monkeypatch, target, name, error):
+    """Replace target.name so that its first call raises and later calls work."""
+    real, calls = getattr(target, name), []
+
+    def flaky(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise error
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(target, name, flaky)
+    return calls
+
+
+def test_queue_survives_a_database_error(client, monkeypatch):
+    monkeypatch.setattr(jobs, "RETRY_S", 0.05, raising=False)
+    fail_once(monkeypatch, store, "next_job", sqlite3.OperationalError("database is locked"))
+    assert finish(client, upload(client).json()["job_ids"][0])["status"] == "done"
+
+
+def test_job_is_retried_when_its_failure_cannot_be_saved(client, monkeypatch):
+    monkeypatch.setattr(jobs, "RETRY_S", 0.05, raising=False)
+    fail_once(monkeypatch, jobs, "engine_transcribe", RuntimeError("engine พัง"))
+    calls = fail_once(monkeypatch, store, "fail_job", sqlite3.OperationalError("database is locked"))
+    assert finish(client, upload(client).json()["job_ids"][0])["status"] == "done"  # not left "running" for ever
+    assert len(calls) == 1
+
+
+def test_startup_removes_a_half_written_upload(client):
+    stale = store.DATA / "tmp" / "0123.upload"
+    stale.write_bytes(b"x")
+    store.init()
+    assert not stale.exists()
