@@ -92,6 +92,6 @@ services:
 volumes:
   appdata:
   hf-cache:
-    external: true                 # created by the first model download (docker volume create hf-cache)
+    external: true                 # create it once: docker volume create hf-cache
   datasets:
     external: true

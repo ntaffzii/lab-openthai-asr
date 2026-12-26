@@ -1,34 +1,44 @@
-"""Convert the downloaded Typhoon Whisper checkpoints to CTranslate2 int8 for faster-whisper (CPU).
+"""Download Typhoon Whisper checkpoints at pinned revisions and convert them to CTranslate2 int8 for faster-whisper (CPU).
 
-  python convert.py            # all three; skips ones already converted
-Output: /cache/derived/ct2/<id>-int8/  (+ source.json with repo and the Hugging Face revision that was converted)
+  python convert.py                          # all three
+  python convert.py typhoon-whisper-turbo    # only the ids given
+Output: /cache/derived/ct2/<id>-int8/  (+ source.json with repo and revision, written last: it marks a finished conversion)
+A finished model is skipped without any download, so running again after an interruption is safe.
 Run in the convert image (torch + transformers + ctranslate2). Never loads pickle: weights are safetensors only.
 """
 
-import glob
 import json
 import os
 import shutil
+import sys
 
 import ctranslate2
 from ctranslate2.converters import TransformersConverter
+from huggingface_hub import snapshot_download
 
 MODELS = {
-    "typhoon-whisper-turbo": "typhoon-ai/typhoon-whisper-turbo",
-    "typhoon-whisper-large-v3": "typhoon-ai/typhoon-whisper-large-v3",
-    "typhoon-isan-whisper": "typhoon-ai/typhoon-isan-asr-whisper",
+    "typhoon-whisper-turbo": ("typhoon-ai/typhoon-whisper-turbo", "3c03fa84c26f172944422ceb8a4e88a2dbc08b10"),
+    "typhoon-whisper-large-v3": ("typhoon-ai/typhoon-whisper-large-v3", "748e8a418697d5920e62bced10590072dce90da5"),
+    "typhoon-isan-whisper": ("typhoon-ai/typhoon-isan-asr-whisper", "e85580d4824d69cab069ec88008ded9e19ae06cd"),
 }
 CACHE = os.getenv("HF_HOME", "/cache")
+# only weights, config and tokenizer files; pickle artefacts (training_args.bin) are excluded on purpose
+ALLOW = ["*.safetensors", "*.json", "*.txt", "README.md", "LICENSE*"]
+IGNORE = ["training_args.bin", "*.bin", "*.pt"]
 
-for mid, repo in MODELS.items():
-    snap = glob.glob(f"{CACHE}/hub/models--{repo.replace('/', '--')}/snapshots/*")
-    assert len(snap) == 1, f"{repo}: expected exactly one snapshot, found {snap}"
-    snap = snap[0]
-    revision = os.path.basename(snap)
+ids = sys.argv[1:] or list(MODELS)
+unknown = [i for i in ids if i not in MODELS]
+if unknown:
+    sys.exit(f"unknown model id: {', '.join(unknown)} (choose from: {', '.join(MODELS)})")
+
+for mid in ids:
+    repo, revision = MODELS[mid]
     out = f"{CACHE}/derived/ct2/{mid}-int8"
-    if os.path.exists(os.path.join(out, "model.bin")):
+    if os.path.exists(os.path.join(out, "source.json")):
         print(mid, "already converted")
         continue
+    print(mid, "downloading", repo, revision, flush=True)
+    snap = snapshot_download(repo, revision=revision, allow_patterns=ALLOW, ignore_patterns=IGNORE)
     if not os.path.exists(os.path.join(snap, "tokenizer.json")):
         # some repos ship only vocab.json + merges.txt: build tokenizer.json (faster-whisper needs it) in a writable copy
         from transformers import WhisperTokenizerFast

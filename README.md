@@ -63,16 +63,20 @@ Lab สำหรับตอบคำถามว่า โมเดลถอด
 
 ## ติดตั้ง
 
-ต้องมี Docker Desktop (WSL2), git, พื้นที่ดิสก์ของ Docker ว่างราว 25 GB และอินเทอร์เน็ตสำหรับดาวน์โหลด image กับโมเดล คำสั่งทั้งหมดรันใน PowerShell ที่โฟลเดอร์ของโปรเจกต์
+ต้องมี Docker Desktop (WSL2), git, พื้นที่ดิสก์ของ Docker ว่างราว 25 GB และอินเทอร์เน็ตสำหรับดาวน์โหลด image กับโมเดล คำสั่งทั้งหมดรันใน PowerShell
 
-### 1. สร้างที่เก็บโมเดลและชุดข้อมูล
+### 1. ดาวน์โหลดโปรเจกต์และสร้างที่เก็บโมเดล
 
 ```powershell
-docker volume create hf-cache
+git clone https://github.com/ntaffzii/lab-openthai-asr
 ```
 
 ```powershell
-docker volume create datasets
+cd lab-openthai-asr
+```
+
+```powershell
+docker volume create hf-cache
 ```
 
 ### 2. เปิดเว็บกับ OpenThai
@@ -93,31 +97,43 @@ image นี้ใหญ่และ build นาน โมเดลดาวน
 
 ### 4. เพิ่ม Typhoon Whisper (ไม่บังคับ)
 
-Whisper ต้องดาวน์โหลดแล้วแปลงเป็น int8 ก่อน ทำครั้งเดียว มีสามโมเดลและใช้พื้นที่หลาย GB
+Whisper ต้องดาวน์โหลดแล้วแปลงเป็น int8 ก่อน ทำครั้งเดียว มีสามโมเดล ขนาดดาวน์โหลด Turbo 1.6 GB, Large-v3 6.2 GB, Isan 3.1 GB
 
-```powershell
-docker compose --profile bench run --rm --build bench python download_whisper.py
-```
+สร้าง image สำหรับแปลง:
 
 ```powershell
 docker build -t lab-whisper-convert -f engines/whisper/Dockerfile.convert engines
 ```
 
+ดาวน์โหลดและแปลงทั้งสามโมเดล:
+
 ```powershell
 docker run --rm -v hf-cache:/cache lab-whisper-convert
 ```
 
+หรือเฉพาะโมเดลที่ต้องการ โดยใส่ชื่อต่อท้าย (`typhoon-whisper-turbo`, `typhoon-whisper-large-v3`, `typhoon-isan-whisper`):
+
 ```powershell
-docker compose up --build -d engine-whisper
+docker run --rm -v hf-cache:/cache lab-whisper-convert typhoon-whisper-turbo
 ```
 
-หน้าเว็บจะแสดงว่าเลือก Whisper ได้แม้ยังไม่ได้แปลง ถ้าข้ามขั้นตอนแปลง งานจะจบด้วย error ([issue 3](https://github.com/ntaffzii/lab-openthai-asr/issues/3))
+การแปลงใช้ RAM ของ Docker ราว 7 GB สำหรับ Large-v3 และ 4 GB สำหรับ Isan ถ้าหยุดไปเฉย ๆ โดยไม่มีข้อความ error มักเป็นเพราะ RAM ไม่พอ ให้หยุด engine ก่อน (`docker compose stop`) แล้วแปลงทีละโมเดล
+
+รันซ้ำได้ โมเดลที่แปลงเสร็จแล้วจะถูกข้ามโดยไม่ดาวน์โหลดใหม่ จากนั้นเปิดเว็บกับ engine:
+
+```powershell
+docker compose up --build -d web engine-whisper
+```
+
+หน้าเว็บให้เลือกเฉพาะ Whisper ที่แปลงแล้ว ถ้าแปลงเพิ่มภายหลัง ให้โหลดหน้าเว็บใหม่
 
 ### 5. ใช้ Typhoon API (ไม่บังคับ)
 
 คัดลอก `.env.example` เป็น `.env` ใส่ `TYPHOON_API_KEY` แล้วรันคำสั่งในข้อ 2 อีกครั้ง
 
 ## ใช้งานประจำวัน
+
+เปิดเว็บกับทุก engine ถ้าข้ามข้อ 3 หรือ 4 ไว้ คำสั่งนี้จะ build ส่วนที่ขาดด้วย ให้ใช้คำสั่งในข้อ 2 แทน
 
 ```powershell
 .\run.ps1 up
@@ -126,6 +142,8 @@ docker compose up --build -d engine-whisper
 ```powershell
 .\run.ps1 logs web
 ```
+
+ถ้า PowerShell ไม่ยอมรันสคริปต์ ให้ขึ้นต้นด้วย `powershell -ExecutionPolicy Bypass -File` เช่น `powershell -ExecutionPolicy Bypass -File .\run.ps1 up`
 
 หยุดทั้งหมดโดยข้อมูลยังอยู่:
 
@@ -145,7 +163,7 @@ docker compose stop
 .\run.ps1 restore data\backup\<ชื่อไฟล์>.tar
 ```
 
-ต้องพิมพ์ `RESTORE` ยืนยัน ระบบสำรองของปัจจุบันก่อน แล้วแทนที่ฐานข้อมูลด้วยไฟล์ที่เลือก ไฟล์สำรองมีเสียงและข้อความแบบไม่เข้ารหัส และอยู่ดิสก์เดียวกับโปรเจกต์ ควรคัดลอกไปเก็บที่อื่นด้วย ถ้า PowerShell ไม่ยอมรันสคริปต์ให้ใช้ `powershell -ExecutionPolicy Bypass -File .\run.ps1 backup`
+ต้องพิมพ์ `RESTORE` ยืนยัน ระบบสำรองของปัจจุบันก่อน แล้วแทนที่ฐานข้อมูลด้วยไฟล์ที่เลือก ไฟล์สำรองมีเสียงและข้อความแบบไม่เข้ารหัส และอยู่ดิสก์เดียวกับโปรเจกต์ ควรคัดลอกไปเก็บที่อื่นด้วย
 
 ## ทดสอบและวัดผลซ้ำ
 
@@ -155,6 +173,12 @@ docker compose stop
 docker compose run --rm --no-deps -v ./tests:/tests:ro web sh -c "pip install -q pytest httpx && pytest -q -p no:cacheprovider /tests/test_api.py"
 ```
 
+การวัดใช้ที่เก็บชุดข้อมูลแยกต่างหาก สร้างครั้งเดียวก่อนเริ่มวัด (เว็บไม่ต้องใช้):
+
+```powershell
+docker volume create datasets
+```
+
 ขั้นตอนวัดความแม่น ความยาว และความเร็วอยู่ในหัวข้อ "รันซ้ำ" ของ [REPORT.md](./REPORT.md) การวัดบางชุดใช้เวลาหลายชั่วโมง
 
 ## ข้อจำกัดที่ควรรู้
@@ -162,7 +186,7 @@ docker compose run --rm --no-deps -v ./tests:/tests:ro web sh -c "pip install -q
 - งานถอดที่พังกลางทางต้องเริ่มใหม่ทั้งหมด ([issue 4](https://github.com/ntaffzii/lab-openthai-asr/issues/4))
 - ถ้าเบราว์เซอร์พังระหว่างอัดไมค์ เสียงที่ยังไม่ได้ส่งจะหาย
 - Whisper ผ่านเว็บบน CPU ช้ากว่าเวลาจริงบนไฟล์ยาว
-- ขั้นตอนติดตั้งด้านบนยังไม่ได้ลองบนเครื่องเปล่าครบทุกขั้น
+- ขั้นตอนติดตั้งด้านบนลองแล้วบนเครื่องเดิมด้วย volume ใหม่ โดยยังใช้แคช build ของ Docker ที่มีอยู่ จึงไม่ใช่การลองบนเครื่องเปล่า ส่วน Large-v3 กับ Isan ลองแปลงจากไฟล์ที่มีอยู่แล้ว ยังไม่ได้ลองดาวน์โหลดด้วยคำสั่งนี้ และยังไม่ได้ลองขั้นตอน Typhoon API
 
 ## เอกสาร
 

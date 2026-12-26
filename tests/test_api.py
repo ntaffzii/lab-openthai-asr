@@ -259,6 +259,20 @@ def test_correct_into_a_reference_score_and_compare(client):
     assert client.get(f"{base}/export").status_code == 404
 
 
+def test_model_without_converted_files_is_not_offered(client, monkeypatch):
+    import httpx
+
+    states = {"typhoon-whisper-turbo": "not_loaded", "typhoon-whisper-large-v3": "not_converted"}
+    monkeypatch.setattr(web.httpx, "get", lambda url, **kw: httpx.Response(200, json={"status": "ok", "models": states}))
+    rows = {m["id"]: m for m in client.get("/api/models").json()}
+    assert rows["typhoon-whisper-turbo"]["available"] is True
+    assert rows["typhoon-whisper-large-v3"]["available"] is False and "ยังไม่ได้แปลงโมเดล" in rows["typhoon-whisper-large-v3"]["why"]
+
+    for body in ({"text": "ok"}, {"json": []}, {"json": {"models": None}}):  # an unexpected body keeps the engine available
+        monkeypatch.setattr(web.httpx, "get", lambda url, **kw: httpx.Response(200, **body))
+        assert client.get("/api/models").json()[0]["available"] is True
+
+
 def test_typhoon_api_is_opt_in_and_never_leaks_the_key(client, monkeypatch):
     import httpx
     import jobs

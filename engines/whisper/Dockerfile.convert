@@ -7,4 +7,5 @@ RUN uv pip install --system --no-cache --no-deps --extra-index-url https://downl
 WORKDIR /app
 COPY whisper/convert.py /app/convert.py
 ENV HF_HOME=/cache PYTHONUNBUFFERED=1
-CMD ["python", "convert.py"]
+# arguments of "docker run" are model ids
+ENTRYPOINT ["python", "convert.py"]

@@ -1,6 +1,7 @@
 """engine-whisper: Typhoon Whisper Turbo / Large-v3 / Isan through faster-whisper (CTranslate2 int8, CPU).
 
-The checkpoints are converted once by convert.py into /cache/derived/ct2/<id>-int8 (source.json records the revision).
+The checkpoints are converted once by convert.py into /cache/derived/ct2/<id>-int8 (source.json records the revision
+and is written last: without it the model counts as not converted).
 Decoding mirrors the model cards' Hugging Face pipeline as closely as faster-whisper allows: language th, greedy
 (beam 1) unless options.beam, temperature 0 (no fallback), no previous-text conditioning, no VAD.
 A piece whose text hits Whisper's token cap is reported as "truncated" (its ending is missing); web cuts it shorter.
@@ -29,12 +30,16 @@ _state = {k: "not_loaded" for k in IDS}
 _lock = threading.Lock()
 
 
+def _converted(mid: str) -> bool:
+    return os.path.exists(f"{DERIVED}/{mid}-int8/source.json")
+
+
 def _load(mid: str):
     if mid not in _models:
         from faster_whisper import WhisperModel
 
         path = f"{DERIVED}/{mid}-int8"
-        if not os.path.exists(os.path.join(path, "model.bin")):
+        if not _converted(mid):
             raise RuntimeError(f"{path} missing: run the convert image first")
         _state[mid] = "loading"
         try:
@@ -53,7 +58,8 @@ def _source(mid: str) -> dict:
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "models": _state, "peak_rss_gb": peak_rss_gb(), "max_piece_s": MAX_PIECE_S}
+    models = {k: _state[k] if _converted(k) else "not_converted" for k in IDS}  # checked now: no restart after converting
+    return {"status": "ok", "models": models, "peak_rss_gb": peak_rss_gb(), "max_piece_s": MAX_PIECE_S}
 
 
 @app.get("/models")

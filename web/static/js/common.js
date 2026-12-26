@@ -78,6 +78,8 @@ window.lab = (() => {
       const off = box.closest('li').querySelector('.off');
       off.hidden = m.available;
       if (m.why) off.textContent = m.why;
+      const eta = box.closest('li').querySelector('.eta'); // only on the upload form
+      if (eta) eta.hidden = !m.available; // no estimate for a model that cannot run; the reason needs the room
     }
     return list;
   }

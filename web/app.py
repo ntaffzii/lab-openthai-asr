@@ -336,14 +336,24 @@ async def events(once: bool = False):
 def list_models():
     """Every model with whether it can run right now, and why not."""
     up = {"typhoon-api": bool(models.typhoon_key())}
+    unconverted = set()  # the engine answers but has no files for these models
     for name, url in models.ENGINES.items():
         try:
-            up[name] = httpx.get(f"{url}/health", timeout=1.5).status_code == 200
+            r = httpx.get(f"{url}/health", timeout=1.5)
+            up[name] = r.status_code == 200
+            unconverted.update(k for k, v in r.json()["models"].items() if v == "not_converted")
         except httpx.HTTPError:
             up[name] = False
-    return [dict(id=k, label=m["label"], speed=m["speed"], available=up[m["engine"]],
-                 why=None if up[m["engine"]] else "ยังไม่ใส่ API key" if m["engine"] == "typhoon-api" else "engine ยังไม่เปิด")
-            for k, m in models.MODELS.items()]
+        except (ValueError, KeyError, TypeError, AttributeError):
+            pass  # an unexpected body says nothing about single models
+    out = []
+    for k, m in models.MODELS.items():
+        if not up[m["engine"]]:
+            why = "ยังไม่ใส่ API key" if m["engine"] == "typhoon-api" else "engine ยังไม่เปิด"
+        else:
+            why = "ยังไม่ได้แปลงโมเดล (ดู README)" if k in unconverted else None
+        out.append(dict(id=k, label=m["label"], speed=m["speed"], available=why is None, why=why))
+    return out
 
 
 @app.get("/api/info")

@@ -40,7 +40,7 @@ flowchart LR
 
 **หลักการ**
 - `web` เป็นผู้เดียวที่ถอดรหัส/ตัดเสียงและเขียน DB; engine ไม่มี state นอกจากโมเดลที่โหลดไว้
-- **สัญญา engine เดียวกันทุกตัว:** `POST /transcribe` (multipart: WAV 16 kHz mono ≤ 300 s + `model` + `options`) → `{text, words: [[คำ, start, end, conf|null]], model_seconds, truncated (ไม่บังคับ)}`; `GET /health` (`ready|loading|error`); `GET /models`
+- **สัญญา engine เดียวกันทุกตัว:** `POST /transcribe` (multipart: WAV 16 kHz mono ≤ 300 s + `model` + `options`) → `{text, words: [[คำ, start, end, conf|null]], model_seconds, truncated (ไม่บังคับ)}`; `GET /health` (`not_loaded|loading|ready|error`; Whisper ตอบ `not_converted` เมื่อยังไม่ได้แปลงโมเดล และ web ปิดไม่ให้เลือกโมเดลนั้น); `GET /models`
 - ตัดชิ้นตามช่วงเงียบ (`split_at_pauses` ของ iApp: หน้าต่าง 25 ms, hop 10 ms, เงียบ ≥ 0.25 s): ≤ 28 s ทุก engine (OpenThai วัดแล้วแม่นและเร็วกว่าชิ้นยาว; engine รับได้ถึง 300 s)
 - engine ไม่ตัดเสียง: ถ้าตอบ `truncated: true` (Whisper ชนเพดาน 224 โทเคน ข้อความท้ายชิ้นหาย) web ตัดชิ้นนั้นให้สั้นลงแล้วถอดใหม่ จนกว่าจะไม่ชนหรือชิ้นยาวไม่เกิน 8 s
 - ทำทีละ job ทั้งระบบเพื่อไม่ให้ CPU แย่งกัน (ความเร็วที่วัดจึงเชื่อถือได้); Typhoon API ขนาน ≤ 4 ชิ้นและเคารพ 100 req/นาที
@@ -66,7 +66,7 @@ lab-openthai-asr/
     common.py                       # สัญญา HTTP เดียวกัน (copy เข้าแต่ละ image)
     onnx/  Dockerfile server.py asr.py
     nemo/  Dockerfile server.py
-    whisper/ Dockerfile server.py convert.py   # แปลงเป็น CTranslate2 int8
+    whisper/ Dockerfile Dockerfile.convert server.py convert.py   # convert.py ดาวน์โหลดตาม revision ที่ล็อกแล้วแปลงเป็น CTranslate2 int8
   bench/
     Dockerfile prep_data.py run_matrix.py score.py analyze.py long_audio.py parity_whisper.py
   tests/test_api.py
