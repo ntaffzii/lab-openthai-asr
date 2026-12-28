@@ -274,6 +274,8 @@ def create_recording(
             raise HTTPException(400, str(e)) from None
         audio.save_opus(x, str(store.audio_path(rid)))
         audio.write_wav(store.wav_path(rid), x)
+        for path in (store.audio_path(rid), store.wav_path(rid)):
+            store.sync(path)  # before the row, or a power cut leaves a recording with empty audio
         name = (file.filename or "audio")[:200]
         note = f"ข้ามข้อมูลในไฟล์ที่อ่านไม่ได้ {skipped} ช่วง" if skipped else None
         store.add_recording(rid, title.strip()[:200] or name, name, len(x) / audio.SR, audio.peaks(x), note)

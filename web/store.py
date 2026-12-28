@@ -104,6 +104,16 @@ def wav_path(rid: str) -> Path:
     return DATA / "tmp" / f"{rid}.wav"
 
 
+def sync(path: Path):
+    """Make a new file and its name survive a power cut. The database syncs its own writes; audio files do not."""
+    for p in (path, path.parent):
+        fd = os.open(p, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
 def add_recording(
     rid: str, title: str, source_name: str, duration_s: float, peaks: list, note: str | None = None
 ):

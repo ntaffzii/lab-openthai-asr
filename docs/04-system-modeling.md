@@ -55,7 +55,7 @@ job_pieces(                -- schema v4
   PRIMARY KEY (job_id, a, b))
 ```
 
-กฎ: transcript + segments เขียนใน transaction เดียวตอน job เสร็จ (ยกเลิก/error กลางทางไม่มี transcript ค้าง) · `job_pieces` เขียนพร้อม `pieces_done` ทีละชิ้น ลบเมื่อ job เสร็จ ถูกยกเลิก หรือถูกทิ้ง · สำเนา WAV เก็บไว้ระหว่างมี job ที่ `queued`, `running` หรือ `error` ที่ยังมีชิ้นเก็บอยู่ · CER ของ transcript = เทียบเฉลยหลัง normalise แบบเดียวกับ benchmark คิดเมื่อ `recordings.reviewed = 1` (ก่อนหน้านั้นแสดง "CER เฉพาะประโยคที่แก้") · ลบ recording ลบแถวลูกทั้งหมดและไฟล์เสียง
+กฎ: transcript + segments เขียนใน transaction เดียวตอน job เสร็จ (ยกเลิก/error กลางทางไม่มี transcript ค้าง) · `job_pieces` เขียนพร้อม `pieces_done` ทีละชิ้น ลบเมื่อ job เสร็จ ถูกยกเลิก หรือถูกทิ้ง · สำเนา WAV เก็บไว้ระหว่างมี job ที่ `queued`, `running` หรือ `error` ที่ยังมีชิ้นเก็บอยู่ · CER ของ transcript = เทียบเฉลยหลัง normalise แบบเดียวกับ benchmark คิดเมื่อ `recordings.reviewed = 1` (ก่อนหน้านั้นแสดง "CER เฉพาะประโยคที่แก้") · ลบ recording ลบแถวลูกทั้งหมดและไฟล์เสียง · ไฟล์เสียงทั้งสองไฟล์ (Opus และ WAV) ต้อง `fsync` ก่อนเขียนแถวใน `recordings` ไม่อย่างนั้นไฟดับหลังอัปโหลดจะเหลือรายการที่เสียงว่างเปล่า
 
 **รูปแบบผล benchmark** (`results/*.json`): `{run_id, date, machine, runtime, model, model_revision, dataset, scorer, n_clips, metrics: {cer, cer_ci95, wer, syer, s, d, i, ...}, categories: {...}, speed: {x_realtime, median_s, p90_s, peak_ram_mb}}`
 

@@ -355,6 +355,28 @@ def test_startup_removes_a_half_written_upload(client):
     assert not stale.exists()
 
 
+def test_audio_is_on_disk_before_the_row_is_written(client, monkeypatch):
+    """The row survives a power cut (SQLite syncs), so both audio files must be synced before it is written."""
+    synced, at_row = {}, {}
+    real_fsync, real_add = os.fsync, store.add_recording
+
+    def fsync(fd):
+        path = os.readlink(f"/proc/self/fd/{fd}")
+        synced[path] = os.path.getsize(path)
+        real_fsync(fd)
+
+    def add(rid, *args):
+        at_row.update(synced=dict(synced), files=[str(store.audio_path(rid)), str(store.wav_path(rid))])
+        at_row["sizes"] = [os.path.getsize(p) for p in at_row["files"]]
+        real_add(rid, *args)
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    monkeypatch.setattr(store, "add_recording", add)
+    assert finish(client, upload(client).json()["job_ids"][0])["status"] == "done"
+    assert [at_row["synced"].get(p) for p in at_row["files"]] == at_row["sizes"]
+    assert all(os.path.dirname(p) in at_row["synced"] for p in at_row["files"])  # the new names too
+
+
 def talk(seconds: int = 100) -> bytes:
     """Noise with a 1 s pause every 10 s, so it is cut into several pieces and most of them start in silence."""
     x = np.random.default_rng(1).normal(0, 0.1, 16000 * seconds).astype("float32")
