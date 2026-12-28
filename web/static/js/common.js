@@ -25,18 +25,39 @@ window.lab = (() => {
     error: `ผิดพลาด: ${job.error || ''}`,
   })[job.status];
 
-  // one job: "model · status" + progress bar + cancel
+  // a small button for one job; usable again once the request is over (the row may not change, e.g. it failed again at once)
+  function jobButton(job, key, text, run) {
+    const b = button(text, 'outline', 'xs');
+    b.dataset.key = `${key}-${job.id}`;
+    b.setAttribute('aria-label', `${text} ${label(job.model)}`);
+    b.onclick = async () => {
+      b.disabled = true;
+      try { await run(); } finally {
+        b.disabled = false;
+        if (document.activeElement === document.body) b.focus(); // a disabled button loses the focus, also to the dialog
+      }
+    };
+    return b;
+  }
+
+  // one job: "model · status" + progress bar + cancel, or resume and discard after an error
   function jobLine(job) {
     const box = el('div', 'mt-1');
     const line = el('div', 'flex flex-wrap items-center gap-2 text-sm');
     line.append(el('span', `min-w-0 break-words ${job.status === 'error' ? 'text-destructive' : 'text-muted-foreground'}`,
       `${label(job.model)} · ${statusText(job)}`));
-    if (active(job)) {
-      const stop = button('ยกเลิก', 'outline', 'xs');
-      stop.dataset.key = `cancel-${job.id}`;
-      stop.setAttribute('aria-label', `ยกเลิก ${label(job.model)}`);
-      stop.onclick = async () => { stop.disabled = true; await fetch(`/api/jobs/${job.id}`, { method: 'DELETE' }); };
-      line.append(stop);
+    const drop = () => fetch(`/api/jobs/${job.id}`, { method: 'DELETE' });
+    if (active(job)) line.append(jobButton(job, 'cancel', 'ยกเลิก', drop));
+    if (job.status === 'error') {
+      const kept = job.pieces_done > 0;
+      const done = `ถอดไว้แล้ว ${job.pieces_done} จาก ${job.pieces_total} ชิ้น`;
+      if (kept) line.append(el('span', 'text-muted-foreground', done));
+      line.append(jobButton(job, 'retry', kept ? 'ถอดต่อ' : 'ลองใหม่', () => fetch(`/api/jobs/${job.id}/retry`, { method: 'POST' })));
+      if (kept) {
+        line.append(jobButton(job, 'discard', 'ทิ้ง', async () => {
+          if (await confirmAction('ทิ้งงานที่ถอดค้างไว้?', `${label(job.model)} — ${done} ส่วนนี้จะถูกลบ กู้คืนไม่ได้`, 'ทิ้ง')) await drop();
+        }));
+      }
     }
     box.append(line);
     if (job.status === 'running' && job.pieces_total) {
@@ -144,9 +165,9 @@ window.lab = (() => {
   }
 
   // rebuild a list but keep keyboard focus on the same control
-  function fill(list, rows) {
+  function fill(list, rows, draw = row) {
     const key = document.activeElement?.dataset.key;
-    list.replaceChildren(...rows.map(row));
+    list.replaceChildren(...rows.map(draw));
     if (key) list.querySelector(`[data-key="${key}"]`)?.focus();
   }
 

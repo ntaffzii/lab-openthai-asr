@@ -1,6 +1,7 @@
 """One background worker: takes queued jobs in order, cuts the audio, calls the engine piece by piece.
 
 One job at a time on purpose: the engines share the same CPU, and a cancelled or deleted job stops at the next piece.
+Every finished piece is saved, so a failed or interrupted job goes on from the first unfinished one.
 """
 
 import json
@@ -18,6 +19,7 @@ import segment
 import store
 
 MIN_RECUT_S = 8.0  # a truncated piece this short is kept as it is (the model is most likely looping)
+ENGINE_WAIT_S = 120.0  # how long an engine that does not answer may take to start (after a crash or a reboot)
 RETRY_S = 5.0  # pause after an error of the queue itself (locked database, full disk) before going on
 
 wake = threading.Event()
@@ -53,25 +55,34 @@ def typhoon_transcribe(wav: bytes) -> dict:
 
 
 def engine_transcribe(model: str, wav: bytes, options: dict) -> dict:
-    """POST one piece to the model's engine (contract: engines/common.py). Waits a little while an engine starts."""
+    """POST one piece to the model's engine (contract: engines/common.py). Waits while an engine starts.
+    A connection lost mid-request gets the same piece again (twice at most); a timeout does not."""
     if models.MODELS[model]["engine"] == "typhoon-api":
         return typhoon_transcribe(wav)
     url = models.ENGINES[models.MODELS[model]["engine"]]
-    for attempt in range(10):
+    label = models.MODELS[model]["label"]
+    drops, deadline = 0, time.monotonic() + ENGINE_WAIT_S
+    while True:
         try:
             r = httpx.post(
                 f"{url}/transcribe", files={"file": ("piece.wav", wav, "audio/wav")},
                 data={"model": model, "options": json.dumps(options)}, timeout=1800,
             )
         except httpx.ConnectError as e:
-            if attempt == 9:
-                raise RuntimeError(f"ติดต่อ engine ของ {models.MODELS[model]['label']} ไม่ได้ (ยังไม่ได้เปิด?)") from e
-            time.sleep(2)
-            continue
-        if r.status_code != 200:
-            raise RuntimeError(f"engine ตอบ {r.status_code}: {r.text[:200]}")
-        return r.json()
-    raise RuntimeError("engine ไม่ตอบ")
+            if time.monotonic() >= deadline:  # by the clock: looking up a stopped container takes seconds by itself
+                raise RuntimeError(f"ติดต่อ engine ของ {label} ไม่ได้ (ยังไม่ได้เปิด?)") from e
+        except (httpx.ReadError, httpx.WriteError, httpx.CloseError, httpx.RemoteProtocolError) as e:
+            drops += 1
+            if drops == 3:
+                raise RuntimeError(f"การเชื่อมต่อกับ engine ของ {label} หลุด (ส่งชิ้นเดิมแล้ว 3 ครั้ง)") from e
+            deadline = time.monotonic() + ENGINE_WAIT_S
+        except httpx.TimeoutException as e:
+            raise RuntimeError(f"engine ของ {label} ไม่ตอบภายใน 30 นาที") from e
+        else:
+            if r.status_code != 200:
+                raise RuntimeError(f"engine ตอบ {r.status_code}: {r.text[:200]}")
+            return r.json()
+        time.sleep(2)
 
 
 def read_audio(rid: str) -> np.ndarray:
@@ -115,18 +126,31 @@ def run(job: dict):
     options = json.loads(job["options_json"] or "{}")
     x = read_audio(job["recording_id"])
     spans = audio.pieces(x)
+    saved = store.job_pieces(job["id"])  # from an earlier, unfinished run
     store.set_job(job["id"], pieces_total=len(spans))
-    results, model_s = [], 0.0
+    results, model_s, earlier_s = [], 0.0, 0.0
     for i, (a, b) in enumerate(spans):
-        part = transcribe_span(job["model"], options, x, a, b, lambda: running(job["id"]))
-        if part is None:  # cancelled, or the recording was deleted
-            return
-        results += part[0]
-        model_s += part[1]
-        store.set_job(job["id"], pieces_done=i + 1)
+        if (a, b) in saved:
+            rows, piece_model_s, wall_s = saved[a, b]
+            earlier_s += wall_s
+            for start, length, text, tokens in rows:  # several rows if the piece was re-cut
+                c = round(start * audio.SR)
+                quiet = audio.quiet_frames(x[c : c + round(length * audio.SR)])
+                results.append((start, length, text, tokens, quiet))
+        else:
+            piece_t0 = time.perf_counter()
+            part = transcribe_span(job["model"], options, x, a, b, lambda: running(job["id"]))
+            if part is None:  # cancelled, or the recording was deleted
+                return
+            rows, piece_model_s = part
+            wall_s = time.perf_counter() - piece_t0
+            if not store.save_piece(job["id"], i + 1, a, b, [r[:4] for r in rows], piece_model_s, wall_s):
+                return
+            results += rows
+        model_s += piece_model_s
     cuts = [round(r[0], 2) for r in results[1:]]  # the spans actually decoded, re-cuts included
     sentences = segment.build(results, models.MODELS[job["model"]]["lag_s"])
-    store.save_transcript(job, cuts, sentences, round(model_s, 3), round(time.perf_counter() - t0, 3))
+    store.save_transcript(job, cuts, sentences, round(model_s, 3), round(time.perf_counter() - t0 + earlier_s, 3))
 
 
 def release(rid: str):

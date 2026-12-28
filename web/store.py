@@ -37,6 +37,15 @@ CREATE TABLE reference_segments(
   PRIMARY KEY (recording_id, idx));
 """
 
+# one finished piece of an unfinished job; a and b are the sample offsets of its span from audio.pieces
+PIECE_SCHEMA = """
+CREATE TABLE job_pieces(
+  job_id TEXT NOT NULL REFERENCES jobs ON DELETE CASCADE, a INTEGER NOT NULL, b INTEGER NOT NULL,
+  results_json TEXT NOT NULL, model_s REAL NOT NULL, wall_s REAL NOT NULL,
+  PRIMARY KEY (job_id, a, b));
+UPDATE jobs SET pieces_done=0 WHERE status != 'done';  -- older versions kept no pieces
+"""
+
 
 def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
@@ -70,15 +79,20 @@ def init():
             con.executescript("ALTER TABLE recordings ADD COLUMN note TEXT; PRAGMA user_version=2;")
         if con.execute("PRAGMA user_version").fetchone()[0] == 2:  # v3: the user's corrected reference
             con.executescript(REFERENCE_SCHEMA + "PRAGMA user_version=3;")
+        if con.execute("PRAGMA user_version").fetchone()[0] == 3:  # v4: finished pieces, to resume a job
+            con.executescript("BEGIN;" + PIECE_SCHEMA + "PRAGMA user_version=4; COMMIT;")
     requeue_running()  # a restart interrupted the running job
     for stale in (DATA / "tmp").glob("*.upload"):  # the web stopped in the middle of an upload
         stale.unlink(missing_ok=True)
+    for wav in (DATA / "tmp").glob("*.wav"):  # the web stopped before it could drop a copy no job needs any more
+        if not pending_jobs(wav.stem):
+            wav.unlink(missing_ok=True)
 
 
 def requeue_running():
-    """Start an interrupted job again from the first piece. Only safe while the single worker is not inside a job."""
+    """Queue an interrupted job again; its finished pieces are kept. Only safe while the single worker is not inside a job."""
     with db() as con:
-        con.execute("UPDATE jobs SET status='queued', pieces_done=0 WHERE status='running'")
+        con.execute("UPDATE jobs SET status='queued' WHERE status='running'")
 
 
 def audio_path(rid: str) -> Path:
@@ -111,14 +125,48 @@ def add_job(rid: str, model: str, options: dict) -> str:
 
 
 def pending_jobs(rid: str) -> int:
+    """Jobs that still need the full-quality copy: waiting, running, or failed with finished pieces to resume from."""
     with db() as con:
-        return con.execute("SELECT COUNT(*) FROM jobs WHERE recording_id=? AND status IN ('queued','running')", (rid,)).fetchone()[0]
+        sql = ("SELECT COUNT(*) FROM jobs WHERE recording_id=? AND (status IN ('queued','running') "
+               "OR (status='error' AND id IN (SELECT job_id FROM job_pieces)))")
+        return con.execute(sql, (rid,)).fetchone()[0]
 
 
 def cancel_job(jid: str) -> bool:
+    """Also how the user discards a failed job: its finished pieces go."""
     with db() as con:
-        sql = "UPDATE jobs SET status='cancelled', updated_at=? WHERE id=? AND status IN ('queued','running')"
+        sql = "UPDATE jobs SET status='cancelled', updated_at=? WHERE id=? AND status IN ('queued','running','error')"
+        if con.execute(sql, (now(), jid)).rowcount == 0:
+            return False
+        con.execute("DELETE FROM job_pieces WHERE job_id=?", (jid,))
+    return True
+
+
+def retry_job(jid: str) -> bool:
+    with db() as con:
+        sql = "UPDATE jobs SET status='queued', error=NULL, updated_at=? WHERE id=? AND status='error'"
         return con.execute(sql, (now(), jid)).rowcount > 0
+
+
+def save_piece(jid: str, done: int, a: int, b: int, results: list, model_s: float, wall_s: float) -> bool:
+    """One finished piece and the progress count together. False, and nothing kept, once the job is no longer running.
+    results: (start_s, length_s, text, tokens) tuples; the quiet frames are recomputed from the audio."""
+    with db() as con:
+        sql = "UPDATE jobs SET pieces_done=?, updated_at=? WHERE id=? AND status='running'"
+        if con.execute(sql, (done, now(), jid)).rowcount == 0:
+            return False
+        con.execute(
+            "INSERT OR REPLACE INTO job_pieces VALUES (?,?,?,?,?,?)",
+            (jid, a, b, json.dumps(results, ensure_ascii=False), model_s, wall_s),
+        )
+    return True
+
+
+def job_pieces(jid: str) -> dict:
+    """{(a, b): (results, model_s, wall_s)} of the pieces already finished."""
+    with db() as con:
+        rows = con.execute("SELECT * FROM job_pieces WHERE job_id=?", (jid,)).fetchall()
+    return {(r["a"], r["b"]): (json.loads(r["results_json"]), r["model_s"], r["wall_s"]) for r in rows}
 
 
 def fail_job(jid: str, error: str):
@@ -130,8 +178,10 @@ def fail_job(jid: str, error: str):
 def next_job() -> dict | None:
     with db() as con:
         row = con.execute("SELECT * FROM jobs WHERE status='queued' ORDER BY created_at, rowid LIMIT 1").fetchone()
-        if row:
-            con.execute("UPDATE jobs SET status='running', updated_at=? WHERE id=?", (now(), row["id"]))
+        if row:  # it may have been cancelled since the SELECT
+            sql = "UPDATE jobs SET status='running', updated_at=? WHERE id=? AND status='queued'"
+            if con.execute(sql, (now(), row["id"])).rowcount == 0:
+                return None
     return dict(row) if row else None
 
 
@@ -161,6 +211,7 @@ def save_transcript(job_row: dict, cuts: list, sentences: list, model_s: float, 
         sql = "UPDATE jobs SET status='done', transcript_id=?, updated_at=? WHERE id=? AND status='running'"
         if con.execute(sql, (tid, now(), job_row["id"])).rowcount == 0:
             return None
+        con.execute("DELETE FROM job_pieces WHERE job_id=?", (job_row["id"],))
         con.execute(
             "INSERT INTO transcripts VALUES (?,?,?,?,?,?,?,?)",
             (tid, job_row["recording_id"], job_row["model"], job_row["options_json"], json.dumps(cuts), model_s, total_s, now()),

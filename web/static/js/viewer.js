@@ -1,6 +1,6 @@
 // Transcript reader and corrector: playback highlighting, click-to-seek, follow mode, search, editing into a reference, scores.
 (() => {
-  const { el, button, clock, label, active, jobLine, subscribe, transcribeMore, confirmAction } = window.lab;
+  const { el, button, clock, label, active, jobLine, subscribe, transcribeMore, confirmAction, fill } = window.lab;
   const $ = (s) => document.querySelector(s);
   const rid = $('#viewer').dataset.rid;
   const api = `/api/recordings/${rid}`;
@@ -194,7 +194,7 @@
       return btn;
     }));
     pressed();
-    $('#pending').replaceChildren(...rec.jobs.filter((j) => j.status !== 'done').map(jobLine));
+    fill($('#pending'), rec.jobs.filter((j) => j.status !== 'done'), jobLine);
   }
 
   function open(id) {
@@ -219,7 +219,7 @@
     update();
   }
 
-  const signature = (jobs) => JSON.stringify(jobs.map((j) => [j.id, j.status, j.pieces_done]));
+  const signature = (jobs) => JSON.stringify(jobs.map((j) => [j.id, j.status, j.pieces_done, j.error]));
 
   async function load() {
     const res = await fetch(api);

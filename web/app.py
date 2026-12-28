@@ -311,6 +311,17 @@ def cancel_job(jid: str):
     return Response(status_code=204)
 
 
+@app.post("/api/jobs/{jid}/retry", status_code=202)
+def retry_job(jid: str):
+    """Queue a failed job again; it goes on from the first piece it had not finished."""
+    if not store.job(jid):
+        raise HTTPException(404, "ไม่พบงานนี้")
+    if not store.retry_job(jid):
+        raise HTTPException(409, "ถอดต่อได้เฉพาะงานที่ผิดพลาด")
+    jobs.wake.set()
+    return {"job_id": jid}
+
+
 @app.get("/api/events")
 async def events(once: bool = False):
     """Server-sent events: the recording list (with job progress) whenever it changes. once=true sends one and closes."""

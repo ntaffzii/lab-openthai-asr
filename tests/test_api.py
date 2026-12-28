@@ -11,8 +11,11 @@ import tempfile
 import threading
 import time
 import wave
+import zlib
+from types import SimpleNamespace
 
 import av
+import httpx
 import numpy as np
 import pytest
 
@@ -27,6 +30,8 @@ import audio  # noqa: E402
 import jobs  # noqa: E402
 import models  # noqa: E402
 import store  # noqa: E402
+
+REAL_ENGINE = jobs.engine_transcribe  # the client fixture puts a fake in its place
 
 
 def fake_engine(model, wav, options):
@@ -348,3 +353,207 @@ def test_startup_removes_a_half_written_upload(client):
     stale.write_bytes(b"x")
     store.init()
     assert not stale.exists()
+
+
+def talk(seconds: int = 100) -> bytes:
+    """Noise with a 1 s pause every 10 s, so it is cut into several pieces and most of them start in silence."""
+    x = np.random.default_rng(1).normal(0, 0.1, 16000 * seconds).astype("float32")
+    for s in range(9, seconds, 10):
+        x[s * 16000 : (s + 1) * 16000] = 0
+    return audio.wav_bytes(x)
+
+
+def piece_engine(monkeypatch, limit_s=60.0, fail_at=None):
+    """A fake engine whose text depends on the audio it gets, so mixed-up pieces show. Returns what was sent to it."""
+    sent = []
+
+    def engine(model, wav_, options):
+        sent.append(zlib.crc32(wav_))
+        if len(sent) == fail_at:
+            raise RuntimeError("engine พัง")
+        tokens = [["คำ", 0.1, 0.5, 0.9], [str(sent[-1]), 2.0, 2.4, 0.9]]
+        return dict(text=f"คำ{sent[-1]}", tokens=tokens, truncated=(len(wav_) - 44) / 32000 > limit_s, model_seconds=1.0)
+
+    monkeypatch.setattr(jobs, "engine_transcribe", engine)
+    return sent
+
+
+def kept_pieces(jid: str) -> list:
+    with store.db() as con:
+        return con.execute("SELECT wall_s FROM job_pieces WHERE job_id=?", (jid,)).fetchall()
+
+
+def failed_job(client, monkeypatch, fail_at=3):
+    piece_engine(monkeypatch, fail_at=fail_at)
+    r = upload(client, talk()).json()
+    assert finish(client, r["job_ids"][0])["status"] == "error"
+    return r["recording_id"], r["job_ids"][0]
+
+
+@pytest.mark.parametrize("limit_s, how", [(60, "retry"), (12, "retry"), (60, "restart")])  # 12: saved pieces were re-cut
+def test_job_resumes_from_the_unfinished_piece(client, monkeypatch, limit_s, how):
+    whole = piece_engine(monkeypatch, limit_s)
+    r = upload(client, talk()).json()
+    assert finish(client, r["job_ids"][0])["status"] == "done"
+    want = client.get(f"/api/recordings/{r['recording_id']}").json()["transcripts"][0]
+
+    piece_engine(monkeypatch, limit_s, fail_at=len(whole))  # breaks on the very last request
+    r = upload(client, talk()).json()
+    rid, jid = r["recording_id"], r["job_ids"][0]
+    j = finish(client, jid)
+    assert j["status"] == "error" and j["pieces_done"] == j["pieces_total"] - 1 >= 3, j
+    assert store.wav_path(rid).exists()
+    with store.db() as con:
+        con.execute("UPDATE job_pieces SET wall_s=1000 WHERE job_id=?", (jid,))
+
+    again = piece_engine(monkeypatch, limit_s)
+    if how == "retry":
+        assert client.post(f"/api/jobs/{jid}/retry").status_code == 202
+    else:  # as if the web had stopped while this job was running
+        store.set_job(jid, status="running", error=None)
+        store.init()
+        assert store.job(jid)["pieces_done"] == j["pieces_done"]
+    assert finish(client, jid)["status"] == "done"
+    assert 0 < len(again) < len(whole) and again == whole[-len(again) :]  # only what was missing
+    got = client.get(f"/api/recordings/{rid}").json()["transcripts"][0]
+    assert got["segments"] == want["segments"] and got["cuts"] == want["cuts"]
+    assert got["elapsed_model_s"] == want["elapsed_model_s"] == len(whole)
+    assert got["elapsed_total_s"] >= 1000 * j["pieces_done"]  # includes the time the reused pieces took
+    assert kept_pieces(jid) == [] and not store.wav_path(rid).exists()
+
+
+def test_discarding_a_failed_job_leaves_nothing(client, monkeypatch):
+    rid, jid = failed_job(client, monkeypatch)
+    assert len(kept_pieces(jid)) == 2 and store.wav_path(rid).exists()
+    assert client.post(f"/api/jobs/{jid}/retry", headers={"Origin": "http://evil.example"}).status_code == 403
+    assert client.delete(f"/api/jobs/{jid}").status_code == 204
+    assert store.job(jid)["status"] == "cancelled" and kept_pieces(jid) == [] and not store.wav_path(rid).exists()
+    assert client.post(f"/api/jobs/{jid}/retry").status_code == 409
+    assert client.post("/api/jobs/unknown/retry").status_code == 404
+
+    rid, jid = failed_job(client, monkeypatch)
+    assert client.delete(f"/api/recordings/{rid}").status_code == 204
+    assert kept_pieces(jid) == [] and not store.wav_path(rid).exists()
+
+    rid, jid = failed_job(client, monkeypatch, fail_at=1)  # nothing to resume from, so no copy is kept
+    assert not store.wav_path(rid).exists()
+
+
+def test_startup_keeps_only_the_audio_a_job_still_needs(client, monkeypatch):
+    rid, jid = failed_job(client, monkeypatch)
+    leaked = store.wav_path("0123")
+    leaked.write_bytes(b"x")
+    store.init()
+    assert store.wav_path(rid).exists() and not leaked.exists()
+    piece_engine(monkeypatch)
+    assert client.post(f"/api/jobs/{jid}/retry").status_code == 202 and store.job(jid)["error"] is None
+    assert finish(client, jid)["status"] == "done"
+
+
+def test_a_job_cancelled_while_it_is_picked_stays_cancelled(monkeypatch, tmp_path):
+    monkeypatch.setattr(store, "DATA", tmp_path)
+    store.init()
+    store.add_recording("r", "t", "t.wav", 1.0, [])
+    jid = store.add_job("r", "openthai-edge", {})
+    real = store.now
+    monkeypatch.setattr(store, "now", lambda: (monkeypatch.setattr(store, "now", real), store.cancel_job(jid), real())[2])
+    assert store.next_job() is None and store.job(jid)["status"] == "cancelled"
+
+
+def test_cancelling_a_running_job_leaves_no_pieces(client, monkeypatch):
+    blocked, release, calls = threading.Event(), threading.Event(), []
+
+    def slow(model, wav_, options):
+        calls.append(1)
+        if len(calls) == 2:
+            blocked.set()
+            release.wait(5)
+        return fake_engine(model, wav_, options)
+
+    monkeypatch.setattr(jobs, "engine_transcribe", slow)
+    r = upload(client, talk()).json()
+    rid, jid = r["recording_id"], r["job_ids"][0]
+    assert blocked.wait(5)
+    assert len(kept_pieces(jid)) == 1
+    assert client.delete(f"/api/jobs/{jid}").status_code == 204
+    release.set()
+    time.sleep(0.5)
+    assert len(calls) == 2 and kept_pieces(jid) == [] and not store.wav_path(rid).exists()
+    assert client.post(f"/api/jobs/{jid}/retry").status_code == 409
+
+    monkeypatch.setattr(jobs, "engine_transcribe", fake_engine)
+    done = upload(client).json()["job_ids"][0]
+    assert finish(client, done)["status"] == "done"
+    assert client.post(f"/api/jobs/{done}/retry").status_code == 409
+
+
+def engine_line(monkeypatch, *script):
+    """The real engine_transcribe on a scripted connection: each item is an exception to raise, or None for an answer.
+    The last item repeats. Every send takes 4 s, like looking up a stopped container. Returns (sends, sleeps)."""
+    sends, sleeps = [], []
+
+    def post(url, **kw):
+        step = script[min(len(sends), len(script) - 1)]
+        sends.append(url)
+        if step is not None:
+            raise step
+        return httpx.Response(200, json=fake_engine("openthai-edge", b"", {}))
+
+    monkeypatch.setattr(jobs, "engine_transcribe", REAL_ENGINE)
+    monkeypatch.setattr(jobs.httpx, "post", post)
+    clock = SimpleNamespace(sleep=sleeps.append, perf_counter=time.perf_counter, monotonic=lambda: sum(sleeps) + 4 * len(sends))
+    monkeypatch.setattr(jobs, "time", clock)
+    return sends, sleeps
+
+
+@pytest.mark.parametrize("error", [httpx.ReadError, httpx.WriteError, httpx.CloseError, httpx.RemoteProtocolError])
+def test_a_dropped_connection_sends_the_piece_again(client, monkeypatch, error):
+    sends, _ = engine_line(monkeypatch, error("gone"), None)
+    assert finish(client, upload(client).json()["job_ids"][0])["status"] == "done" and len(sends) == 2
+
+    sends, _ = engine_line(monkeypatch, error("gone"))
+    j = finish(client, upload(client).json()["job_ids"][0])
+    assert j["status"] == "error" and "หลุด" in j["error"] and len(sends) == 3, j
+
+
+def test_engine_waits_and_timeouts(monkeypatch):
+    def send():
+        return jobs.engine_transcribe("openthai-edge", b"", {})
+
+    off = httpx.ConnectError("refused")
+    sends, sleeps = engine_line(monkeypatch, httpx.ReadTimeout("slow"))  # a timeout is not retried
+    with pytest.raises(RuntimeError, match="30 นาที"):
+        send()
+    assert len(sends) == 1
+    for before in ([], [httpx.ReadError("gone")]):  # off from the start (a reboot), or restarting after a drop
+        sends, sleeps = engine_line(monkeypatch, *before, *[off] * 15, None)
+        assert send()["text"] and len(sends) == len(before) + 16
+        sends, sleeps = engine_line(monkeypatch, *before, off)
+        with pytest.raises(RuntimeError, match="ติดต่อ engine"):
+            send()
+        assert 120 <= sum(sleeps) + 4 * len(sends) <= 132  # by the clock, not by the number of tries
+
+
+def test_a_version_3_database_is_migrated_with_its_data(monkeypatch, tmp_path):
+    monkeypatch.setattr(store, "DATA", tmp_path)
+    con = sqlite3.connect(tmp_path / "lab.db")
+    con.executescript(store.SCHEMA + "ALTER TABLE recordings ADD COLUMN note TEXT;" + store.REFERENCE_SCHEMA + """
+        INSERT INTO recordings VALUES ('r', 'ชื่อ', 'a.wav', 4.0, '[]', 'now', NULL);
+        INSERT INTO transcripts VALUES ('t', 'r', 'openthai-edge', '{}', '[]', 1.0, 2.0, 'now');
+        INSERT INTO segments VALUES ('t', 0, 0.0, 1.0, 'สวัสดี', '[]');
+        INSERT INTO reference_segments VALUES ('r', 0, 0.0, 1.0, 'สวัสดี', '[]', 't', 1, 0);
+        INSERT INTO jobs VALUES ('ok', 'r', 'openthai-edge', '{}', 'done', 3, 3, NULL, 't', 'now', 'now');
+        INSERT INTO jobs VALUES ('bad', 'r', 'openthai-edge', '{}', 'error', 19, 32, 'x', NULL, 'now', 'now');
+        PRAGMA user_version=3;""")
+    con.commit()
+    con.close()
+    store.init()
+    store.init()  # a second start changes nothing
+    with store.db() as con:
+        assert con.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert con.execute("SELECT COUNT(*) FROM job_pieces").fetchone()[0] == 0
+    rec = store.recording("r")
+    assert rec["title"] == "ชื่อ" and rec["transcripts"][0]["segments"][0]["text"] == "สวัสดี"
+    assert {j["id"]: (j["status"], j["pieces_done"], j["pieces_total"]) for j in rec["jobs"]} == {
+        "ok": ("done", 3, 3), "bad": ("error", 0, 32)}
+    assert store.reference("r")["segments"][0]["checked"]

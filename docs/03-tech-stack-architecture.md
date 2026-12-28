@@ -6,7 +6,7 @@
 |---|---|---|
 | Container | Docker Compose (Docker Desktop + WSL2), base `python:3.12-slim`, ติดตั้งด้วย `uv`, multi-stage | แยก dependency ราย runtime, รันซ้ำได้, แก้ปัญหา NeMo บน Windows |
 | Web | FastAPI + uvicorn + python-multipart + Jinja2 | `/docs` อัตโนมัติ, validate ด้วย type, SSE ด้วย `StreamingResponse` |
-| คิวงาน | thread worker 1 ตัวใน web + ตาราง `jobs` | ผู้ใช้เดียว ไม่ต้องมี Redis/Celery; restart แล้ว job ค้างตั้งเป็น `queued` ใหม่ |
+| คิวงาน | thread worker 1 ตัวใน web + ตาราง `jobs` | ผู้ใช้เดียว ไม่ต้องมี Redis/Celery; ชิ้นที่เสร็จเก็บในตาราง `job_pieces`; restart แล้ว job ค้างตั้งเป็น `queued` ใหม่และทำต่อจากชิ้นที่ยังไม่เสร็จ |
 | ความคืบหน้า | SSE (`EventSource`) | ทางเดียว server→browser พอ reconnect เอง |
 | เสียง | PyAV (`av`, ffmpeg ในตัว) | อ่านทุกฟอร์แมต resample 16 kHz mono encode Opus ไม่ต้องลง ffmpeg บน Windows |
 | engine-onnx | onnxruntime + sentencepiece + numpy + `EdgeASR`/`asr.py` ของ OpenThai | ตรงกับที่ iApp วัด; `asr.py` เพิ่มแค่ greedy loop ที่จดเวลา |

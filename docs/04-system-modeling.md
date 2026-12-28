@@ -7,6 +7,7 @@ erDiagram
   recordings ||--o{ transcripts : "ถอดด้วยหลายโมเดล"
   recordings ||--o{ reference_segments : "เฉลย"
   recordings ||--o{ jobs : ""
+  jobs ||--o{ job_pieces : "ชิ้นที่ถอดเสร็จของงานที่ยังไม่จบ"
   transcripts ||--o{ segments : ""
   jobs |o--o| transcripts : "ผลลัพธ์"
 ```
@@ -45,9 +46,16 @@ jobs(
   status TEXT,             -- queued | running | done | error | cancelled
   pieces_done INTEGER, pieces_total INTEGER, error TEXT,
   transcript_id TEXT NULL, created_at TEXT, updated_at TEXT)
+
+job_pieces(                -- schema v4
+  job_id TEXT REFERENCES jobs ON DELETE CASCADE,
+  a INTEGER, b INTEGER,    -- ช่วงของชิ้นเป็นตำแหน่ง sample จาก audio.pieces
+  results_json TEXT,       -- [[start_s, length_s, ข้อความ, tokens], ...] หลายแถวถ้าชิ้นถูกตัดใหม่
+  model_s REAL, wall_s REAL,
+  PRIMARY KEY (job_id, a, b))
 ```
 
-กฎ: transcript + segments เขียนใน transaction เดียวตอน job เสร็จ (ยกเลิก/error กลางทางไม่มีแถวค้าง) · CER ของ transcript = เทียบเฉลยหลัง normalise แบบเดียวกับ benchmark คิดเมื่อ `recordings.reviewed = 1` (ก่อนหน้านั้นแสดง "CER เฉพาะประโยคที่แก้") · ลบ recording ลบแถวลูกทั้งหมดและไฟล์เสียง
+กฎ: transcript + segments เขียนใน transaction เดียวตอน job เสร็จ (ยกเลิก/error กลางทางไม่มี transcript ค้าง) · `job_pieces` เขียนพร้อม `pieces_done` ทีละชิ้น ลบเมื่อ job เสร็จ ถูกยกเลิก หรือถูกทิ้ง · สำเนา WAV เก็บไว้ระหว่างมี job ที่ `queued`, `running` หรือ `error` ที่ยังมีชิ้นเก็บอยู่ · CER ของ transcript = เทียบเฉลยหลัง normalise แบบเดียวกับ benchmark คิดเมื่อ `recordings.reviewed = 1` (ก่อนหน้านั้นแสดง "CER เฉพาะประโยคที่แก้") · ลบ recording ลบแถวลูกทั้งหมดและไฟล์เสียง
 
 **รูปแบบผล benchmark** (`results/*.json`): `{run_id, date, machine, runtime, model, model_revision, dataset, scorer, n_clips, metrics: {cer, cer_ci95, wer, syer, s, d, i, ...}, categories: {...}, speed: {x_realtime, median_s, p90_s, peak_ram_mb}}`
 
@@ -58,13 +66,16 @@ stateDiagram-v2
   [*] --> queued
   queued --> running : worker หยิบงาน
   running --> done : ครบทุกชิ้น + เขียน DB สำเร็จ
-  running --> error : engine ล่ม / ตอบผิด / 429 เกิน retry
+  running --> error : engine ล่ม / การเชื่อมต่อหลุดเกิน retry / ตอบผิด / 429 เกิน retry
   running --> cancelled : ผู้ใช้ยกเลิก (หยุดที่ขอบชิ้น)
   queued --> cancelled : ผู้ใช้ยกเลิก
-  running --> queued : web restart (เริ่มใหม่จากชิ้นแรก)
+  running --> queued : web restart (ทำต่อจากชิ้นที่ยังไม่เสร็จ)
   done --> [*]
-  error --> queued : ผู้ใช้กดลองใหม่
+  error --> queued : ผู้ใช้กดถอดต่อ (ยังไม่มีชิ้นที่เก็บไว้ = ลองใหม่)
+  error --> cancelled : ผู้ใช้กดทิ้ง
 ```
+
+`elapsed_total_s` ("ถอดใช้ N วินาที") ของงานที่ถูกขัดกลางทาง รวมเวลาของชิ้นที่เก็บไว้กับเวลาของรอบสุดท้าย ไม่รวมช่วงที่งานหยุดอยู่และชิ้นที่ทำค้าง จึงไม่ใช่เวลาจริงตั้งแต่อัปโหลดจนเสร็จ และไม่ใช้เทียบความเร็วโมเดล
 
 ## API Contract Summary
 
@@ -75,7 +86,8 @@ stateDiagram-v2
 | POST | `/api/recordings` | multipart `file`, `title?`, `models[]` (+ options) → ตรวจ/แปลงเสียง → 202 `{recording_id, job_ids}` |
 | POST | `/api/recordings/{id}/jobs` | ถอดเพิ่มด้วยโมเดลอื่น |
 | GET | `/api/jobs/{id}` · `/api/events` | สถานะ job · SSE: รายการ recording + job ทั้งหมดเมื่อมีการเปลี่ยนแปลง |
-| DELETE | `/api/jobs/{id}` | ยกเลิก |
+| DELETE | `/api/jobs/{id}` | ยกเลิก หรือทิ้งงานที่ผิดพลาด (ลบชิ้นที่เก็บไว้) |
+| POST | `/api/jobs/{id}/retry` | ถอดต่องานที่ผิดพลาด → 202 · 404 ไม่พบ · 409 งานไม่ได้อยู่ใน `error` |
 | GET | `/api/recordings` | `q`, `limit`, `offset` |
 | GET | `/api/recordings/{id}` | recording + transcripts + เฉลย |
 | GET | `/api/recordings/{id}/reference` | เฉลย (หรือ null) + CER ของทุกโมเดลบนประโยคที่ตรวจแล้ว |
@@ -126,6 +138,7 @@ sequenceDiagram
       opt truncated และชิ้นยาวกว่า 8 s
         Q->>E: ตัดชิ้นนั้นให้สั้นลง แล้ว POST /transcribe ใหม่
       end
+      Q->>D: transaction: job_pieces + pieces_done
       Q-->>U: SSE progress (segment ใหม่)
     end
     Q->>D: transaction: transcripts + segments, job = done
