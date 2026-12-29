@@ -23,9 +23,9 @@ MODELS = {
     "openthai-edge": dict(label="OpenThai Edge", engine="onnx", lag_s=0.4, speed=60.0, color="--model-openthai", tag="แนะนำ"),
     "typhoon-asr-edge": dict(label="Typhoon ASR Edge", engine="nemo", lag_s=0.4, speed=40.0, color="--model-typhoon", tag=""),
     "typhoon-whisper-turbo": dict(label="Typhoon Whisper Turbo", engine="whisper", lag_s=0.0, speed=2.0, color="", tag=""),
-    # Whisper speeds include word times (results/phase3_length.json: Turbo 15 minutes, the others 5; engine at 4 threads)
-    "typhoon-whisper-large-v3": dict(label="Typhoon Whisper Large-v3", engine="whisper", lag_s=0.0, speed=1.1, color="", tag=""),
-    "typhoon-isan-whisper": dict(label="Typhoon Isan Whisper", engine="whisper", lag_s=0.0, speed=1.8, color="", tag="อีสาน"),
+    # Whisper speeds include word times (results/phase3_length.json: 15 minutes, engine at 4 threads)
+    "typhoon-whisper-large-v3": dict(label="Typhoon Whisper Large-v3", engine="whisper", lag_s=0.0, speed=0.9, color="", tag=""),
+    "typhoon-isan-whisper": dict(label="Typhoon Isan Whisper", engine="whisper", lag_s=0.0, speed=1.6, color="", tag="อีสาน"),
     # no speed: never measured here, so no time estimate is shown
     "typhoon-api": dict(label="Typhoon API (cloud)", engine="typhoon-api", lag_s=0.0, speed=None, color="", tag="เสียงออกนอกเครื่อง"),
 }

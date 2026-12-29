@@ -1,5 +1,5 @@
 {
- "run_date": "2026-12-24",
+ "run_date": "2026-12-29",
  "short_clip_s": 20,
  "sets": {
   "fleurs": {
@@ -613,6 +613,52 @@
        15.35
       ],
       "excludes_zero": true
+     },
+     "long_recut": {
+      "n_clips": 8,
+      "cer": 25.204,
+      "cer_ci95": [
+       7.986,
+       59.44
+      ],
+      "substitutions": 101,
+      "deletions": 63,
+      "insertions": 145,
+      "ref_chars": 1226
+     },
+     "paired_long_recut_vs_openthai": {
+      "clips": 8,
+      "cer_a": 25.204,
+      "cer_b": 17.537,
+      "diff": 7.667,
+      "diff_ci95": [
+       4.076,
+       12.571
+      ],
+      "excludes_zero": true
+     },
+     "all_recut": {
+      "n_clips": 500,
+      "cer": 19.863,
+      "cer_ci95": [
+       18.682,
+       21.266
+      ],
+      "substitutions": 4231,
+      "deletions": 2037,
+      "insertions": 1589,
+      "ref_chars": 39556
+     },
+     "paired_all_recut_vs_openthai": {
+      "clips": 500,
+      "cer_a": 19.863,
+      "cer_b": 5.607,
+      "diff": 14.256,
+      "diff_ci95": [
+       13.402,
+       15.092
+      ],
+      "excludes_zero": true
      }
     },
     {
@@ -679,6 +725,52 @@
       "diff_ci95": [
        1.013,
        2.224
+      ],
+      "excludes_zero": true
+     },
+     "long_recut": {
+      "n_clips": 8,
+      "cer": 19.821,
+      "cer_ci95": [
+       4.655,
+       55.387
+      ],
+      "substitutions": 82,
+      "deletions": 19,
+      "insertions": 142,
+      "ref_chars": 1226
+     },
+     "paired_long_recut_vs_openthai": {
+      "clips": 8,
+      "cer_a": 19.821,
+      "cer_b": 17.537,
+      "diff": 2.284,
+      "diff_ci95": [
+       0.718,
+       4.538
+      ],
+      "excludes_zero": true
+     },
+     "all_recut": {
+      "n_clips": 500,
+      "cer": 7.232,
+      "cer_ci95": [
+       6.146,
+       8.479
+      ],
+      "substitutions": 1546,
+      "deletions": 614,
+      "insertions": 701,
+      "ref_chars": 39561
+     },
+     "paired_all_recut_vs_openthai": {
+      "clips": 500,
+      "cer_a": 7.232,
+      "cer_b": 5.607,
+      "diff": 1.625,
+      "diff_ci95": [
+       1.052,
+       2.21
       ],
       "excludes_zero": true
      }

@@ -1,5 +1,5 @@
 {
- "run_date": "2026-12-28",
+ "run_date": "2026-12-29",
  "machine": "Ryzen 7 5700X, Docker Desktop (WSL2), 8 threads",
  "source": "bench/long_audio.py: FLEURS th_th test clips joined with 1 s of silence; web rows use the app's 28 s pieces",
  "rows": [
@@ -391,6 +391,62 @@
   {
    "mode": "web",
    "minutes": 15.0,
+   "model": "typhoon-isan-whisper",
+   "options": {
+    "head": "tdt",
+    "int8": false
+   },
+   "status": "done",
+   "poll_s": 570.4,
+   "note": "Rev 28 method; engine limited to 4 threads",
+   "clips": 71,
+   "sentences": 86,
+   "cer_long": 7.46,
+   "start_matched": 68,
+   "start_median_s": 0.617,
+   "start_p90_s": 1.143,
+   "start_median_signed_s": 0.617,
+   "by_part": [
+    {
+     "minutes": "0-30",
+     "cer": 7.46
+    }
+   ],
+   "model_s": 563.562,
+   "job_s": 567.098,
+   "x_realtime": 1.6
+  },
+  {
+   "mode": "web",
+   "minutes": 15.0,
+   "model": "typhoon-whisper-large-v3",
+   "options": {
+    "head": "tdt",
+    "int8": false
+   },
+   "status": "done",
+   "poll_s": 970.5,
+   "note": "Rev 28 method; engine limited to 4 threads",
+   "clips": 71,
+   "sentences": 88,
+   "cer_long": 5.96,
+   "start_matched": 70,
+   "start_median_s": 0.715,
+   "start_p90_s": 2.117,
+   "start_median_signed_s": 0.379,
+   "by_part": [
+    {
+     "minutes": "0-30",
+     "cer": 5.96
+    }
+   ],
+   "model_s": 954.492,
+   "job_s": 970.81,
+   "x_realtime": 0.9
+  },
+  {
+   "mode": "web",
+   "minutes": 15.0,
    "model": "typhoon-whisper-turbo",
    "options": {
     "head": "tdt",
@@ -510,6 +566,38 @@
   },
   {
    "mode": "web",
+   "minutes": 60.0,
+   "model": "typhoon-whisper-turbo",
+   "options": {
+    "head": "tdt",
+    "int8": false
+   },
+   "status": "done",
+   "poll_s": 1770.9,
+   "note": "Rev 28 method; engine limited to 4 threads",
+   "clips": 297,
+   "sentences": 412,
+   "cer_long": 7.41,
+   "start_matched": 287,
+   "start_median_s": 0.543,
+   "start_p90_s": 1.601,
+   "start_median_signed_s": 0.296,
+   "by_part": [
+    {
+     "minutes": "0-30",
+     "cer": 7.73
+    },
+    {
+     "minutes": "30-60",
+     "cer": 7.09
+    }
+   ],
+   "model_s": 1756.993,
+   "job_s": 1766.056,
+   "x_realtime": 2.0
+  },
+  {
+   "mode": "web",
    "minutes": 120.0,
    "model": "openthai-edge",
    "options": {
@@ -587,6 +675,46 @@
    "model_s": 99.314,
    "job_s": 149.466,
    "x_realtime": 48.2
+  },
+  {
+   "mode": "web",
+   "minutes": 120.0,
+   "model": "typhoon-whisper-turbo",
+   "options": {
+    "head": "tdt",
+    "int8": false
+   },
+   "status": "done",
+   "poll_s": 3652.1,
+   "note": "Rev 28 method; engine limited to 4 threads",
+   "clips": 588,
+   "sentences": 828,
+   "cer_long": 7.38,
+   "start_matched": 577,
+   "start_median_s": 0.52,
+   "start_p90_s": 1.432,
+   "start_median_signed_s": 0.283,
+   "by_part": [
+    {
+     "minutes": "0-30",
+     "cer": 7.55
+    },
+    {
+     "minutes": "30-60",
+     "cer": 6.92
+    },
+    {
+     "minutes": "60-90",
+     "cer": 6.92
+    },
+    {
+     "minutes": "90-121",
+     "cer": 8.17
+    }
+   ],
+   "model_s": 3626.539,
+   "job_s": 3645.109,
+   "x_realtime": 2.0
   }
  ]
 }
