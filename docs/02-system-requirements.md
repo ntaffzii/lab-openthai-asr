@@ -20,7 +20,7 @@
 
 ### FR-C Timestamp และข้อมูลข้อความ
 - **FR-C1** ทุก transcript เก็บประโยค (start, end, text) และ — ถ้า engine ให้ได้ — คำพร้อมเวลาและความมั่นใจ; Typhoon API ได้เวลาระดับชิ้นเท่านั้น
-- **FR-C2** OpenThai ใช้ decode loop ของเราที่จด frame (ข้อความต้องเหมือน `EdgeASR.transcribe` ทุกตัวอักษร); Typhoon ASR Edge ใช้ timestamp ของ NeMo; Whisper ใช้ `word_timestamps`
+- **FR-C2** OpenThai ใช้ decode loop ของเราที่จด frame (ข้อความต้องเหมือน `EdgeASR.transcribe` ทุกตัวอักษร); Typhoon ASR Edge ใช้ timestamp ของ NeMo; Whisper จับคู่ข้อความที่ถอดแล้วกับเสียงด้วยตัวจับคู่ของ faster-whisper โดยไม่ถอดซ้ำ (PLAN Rev 28)
 - **FR-C3** export: SRT, WebVTT, TXT (มี/ไม่มีเวลา), JSON — ของแต่ละโมเดลและของเฉลย
 - **FR-C4** ข้อความเก็บเป็น NFC เสมอ
 

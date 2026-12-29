@@ -27,6 +27,7 @@ pytest                                        # see tests/test_api.py header: ru
 python segment.py                             # web/: word and sentence timing self-test
 python review.py                              # web/: reference scoring self-test
 python backup.py --selftest                   # web/
+python server.py --selftest                   # engines/whisper, inside its image with hf-cache mounted read-only; run it after any faster-whisper update
 python score.py --selftest                    # also: analyze.py / asr.py / long_audio.py --selftest
 ```
 

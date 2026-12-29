@@ -1,5 +1,5 @@
 {
- "run_date": "2026-12-24",
+ "run_date": "2026-12-28",
  "machine": "Ryzen 7 5700X, Docker Desktop (WSL2), 8 threads",
  "source": "bench/long_audio.py: FLEURS th_th test clips joined with 1 s of silence; web rows use the app's 28 s pieces",
  "rows": [
@@ -179,24 +179,24 @@
     "int8": false
    },
    "status": "done",
-   "poll_s": 1070.4,
-   "note": "",
+   "poll_s": 170.1,
+   "note": "Rev 28: word times by alignment; engine limited to 4 threads",
    "clips": 20,
    "sentences": 24,
-   "cer_long": 12.64,
-   "start_matched": 19,
-   "start_median_s": 0.631,
+   "cer_long": 9.1,
+   "start_matched": 20,
+   "start_median_s": 0.646,
    "start_p90_s": 1.173,
-   "start_median_signed_s": 0.631,
+   "start_median_signed_s": 0.646,
    "by_part": [
     {
      "minutes": "0-30",
-     "cer": 12.64
+     "cer": 9.1
     }
    ],
-   "model_s": 1068.216,
-   "job_s": 1068.917,
-   "x_realtime": 0.3
+   "model_s": 163.957,
+   "job_s": 165.59,
+   "x_realtime": 1.8
   },
   {
    "mode": "direct",
@@ -234,24 +234,24 @@
     "int8": false
    },
    "status": "done",
-   "poll_s": 1100.5,
-   "note": "",
+   "poll_s": 270.1,
+   "note": "Rev 28: word times by alignment; engine limited to 4 threads",
    "clips": 20,
    "sentences": 27,
-   "cer_long": 11.89,
+   "cer_long": 8.2,
    "start_matched": 20,
-   "start_median_s": 0.56,
-   "start_p90_s": 1.517,
-   "start_median_signed_s": 0.192,
+   "start_median_s": 0.549,
+   "start_p90_s": 1.388,
+   "start_median_signed_s": 0.287,
    "by_part": [
     {
      "minutes": "0-30",
-     "cer": 11.89
+     "cer": 8.2
     }
    ],
-   "model_s": 1099.287,
-   "job_s": 1099.854,
-   "x_realtime": 0.3
+   "model_s": 267.051,
+   "job_s": 269.71,
+   "x_realtime": 1.1
   },
   {
    "mode": "direct",
@@ -289,8 +289,8 @@
     "int8": false
    },
    "status": "done",
-   "poll_s": 470.3,
-   "note": "Rev 20: re-cut at the token cap; scoring scripts ran at the same time",
+   "poll_s": 120.1,
+   "note": "Rev 28: word times by alignment; engine limited to 4 threads",
    "clips": 20,
    "sentences": 32,
    "cer_long": 8.45,
@@ -304,9 +304,9 @@
      "cer": 8.45
     }
    ],
-   "model_s": 464.25,
-   "job_s": 465.779,
-   "x_realtime": 0.6
+   "model_s": 117.07,
+   "job_s": 119.566,
+   "x_realtime": 2.5
   },
   {
    "mode": "direct",
@@ -397,24 +397,24 @@
     "int8": false
    },
    "status": "done",
-   "poll_s": 1350.7,
-   "note": "",
+   "poll_s": 460.2,
+   "note": "Rev 28: word times by alignment; engine limited to 4 threads",
    "clips": 71,
-   "sentences": 100,
-   "cer_long": 10.44,
+   "sentences": 103,
+   "cer_long": 7.14,
    "start_matched": 69,
    "start_median_s": 0.631,
    "start_p90_s": 1.844,
-   "start_median_signed_s": 0.136,
+   "start_median_signed_s": 0.417,
    "by_part": [
     {
      "minutes": "0-30",
-     "cer": 10.44
+     "cer": 7.14
     }
    ],
-   "model_s": 1345.844,
-   "job_s": 1347.858,
-   "x_realtime": 0.7
+   "model_s": 456.209,
+   "job_s": 458.531,
+   "x_realtime": 2.0
   },
   {
    "mode": "web",

@@ -1,0 +1,119 @@
+{
+ "note": "Whisper web rows measured before PLAN Rev 28 (word times came from a second decode); superseded, kept for the record. Only the 5-minute Turbo row had the Rev 20 re-cut at the token cap, so CER differences to the new rows come from the re-cut, not from Rev 28",
+ "run_date": "2026-12-24",
+ "machine": "Ryzen 7 5700X, Docker Desktop (WSL2), 8 threads",
+ "rows": [
+  {
+   "mode": "web",
+   "minutes": 5.0,
+   "model": "typhoon-isan-whisper",
+   "options": {
+    "head": "tdt",
+    "int8": false
+   },
+   "status": "done",
+   "poll_s": 1070.4,
+   "note": "",
+   "clips": 20,
+   "sentences": 24,
+   "cer_long": 12.64,
+   "start_matched": 19,
+   "start_median_s": 0.631,
+   "start_p90_s": 1.173,
+   "start_median_signed_s": 0.631,
+   "by_part": [
+    {
+     "minutes": "0-30",
+     "cer": 12.64
+    }
+   ],
+   "model_s": 1068.216,
+   "job_s": 1068.917,
+   "x_realtime": 0.3
+  },
+  {
+   "mode": "web",
+   "minutes": 5.0,
+   "model": "typhoon-whisper-large-v3",
+   "options": {
+    "head": "tdt",
+    "int8": false
+   },
+   "status": "done",
+   "poll_s": 1100.5,
+   "note": "",
+   "clips": 20,
+   "sentences": 27,
+   "cer_long": 11.89,
+   "start_matched": 20,
+   "start_median_s": 0.56,
+   "start_p90_s": 1.517,
+   "start_median_signed_s": 0.192,
+   "by_part": [
+    {
+     "minutes": "0-30",
+     "cer": 11.89
+    }
+   ],
+   "model_s": 1099.287,
+   "job_s": 1099.854,
+   "x_realtime": 0.3
+  },
+  {
+   "mode": "web",
+   "minutes": 5.0,
+   "model": "typhoon-whisper-turbo",
+   "options": {
+    "head": "tdt",
+    "int8": false
+   },
+   "status": "done",
+   "poll_s": 470.3,
+   "note": "Rev 20: re-cut at the token cap; scoring scripts ran at the same time",
+   "clips": 20,
+   "sentences": 32,
+   "cer_long": 8.45,
+   "start_matched": 20,
+   "start_median_s": 0.38,
+   "start_p90_s": 1.002,
+   "start_median_signed_s": 0.38,
+   "by_part": [
+    {
+     "minutes": "0-30",
+     "cer": 8.45
+    }
+   ],
+   "model_s": 464.25,
+   "job_s": 465.779,
+   "x_realtime": 0.6
+  },
+  {
+   "mode": "web",
+   "minutes": 15.0,
+   "model": "typhoon-whisper-turbo",
+   "options": {
+    "head": "tdt",
+    "int8": false
+   },
+   "status": "done",
+   "poll_s": 1350.7,
+   "note": "",
+   "clips": 71,
+   "sentences": 100,
+   "cer_long": 10.44,
+   "start_matched": 69,
+   "start_median_s": 0.631,
+   "start_p90_s": 1.844,
+   "start_median_signed_s": 0.136,
+   "by_part": [
+    {
+     "minutes": "0-30",
+     "cer": 10.44
+    }
+   ],
+   "model_s": 1345.844,
+   "job_s": 1347.858,
+   "x_realtime": 0.7
+  }
+ ]
+}

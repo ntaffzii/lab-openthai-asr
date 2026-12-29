@@ -6,7 +6,8 @@ Decoding mirrors the model cards' Hugging Face pipeline as closely as faster-whi
 (beam 1) unless options.beam, temperature 0 (no fallback), no previous-text conditioning, no VAD.
 A piece whose text hits Whisper's token cap is reported as "truncated" (its ending is missing); web cuts it shorter.
 Timestamp tokens are never generated: with them (and with word times) a piece that ends in silence loops on filler
-(PLAN Rev 19). Text comes from a plain decode; word times from a second decode, cut at the length of that text.
+(PLAN Rev 19). Text comes from a plain decode; word times from aligning that text to the audio (PLAN Rev 28). Audio
+longer than one 30 s window (never sent by web) still gets a second decode, cut at the length of the text.
 """
 
 import json
@@ -22,6 +23,7 @@ from common import MAX_PIECE_S, parse_options, peak_rss_gb, read_piece
 IDS = ("typhoon-whisper-turbo", "typhoon-whisper-large-v3", "typhoon-isan-whisper")
 DERIVED = os.getenv("HF_HOME", "/cache") + "/derived/ct2"
 THREADS = int(os.getenv("THREADS", "8"))
+WINDOW_S = 30  # Whisper always hears one window of this length
 DEVICE = os.getenv("DEVICE", "cpu")  # "cuda" only for the GPU experiment, see PLAN Rev 16
 
 app = FastAPI(title="engine-whisper")
@@ -38,17 +40,35 @@ def _load(mid: str):
     if mid not in _models:
         from faster_whisper import WhisperModel
 
+        class Model(WhisperModel):
+            def encode(self, features):  # keep the last encoder output: aligning needs it, and encoding is the slow part
+                self.encoded = super().encode(features)
+                return self.encoded
+
         path = f"{DERIVED}/{mid}-int8"
         if not _converted(mid):
             raise RuntimeError(f"{path} missing: run the convert image first")
         _state[mid] = "loading"
         try:
-            _models[mid] = WhisperModel(path, device=DEVICE, compute_type="int8", cpu_threads=THREADS, num_workers=1)
+            _models[mid] = Model(path, device=DEVICE, compute_type="int8", cpu_threads=THREADS, num_workers=1)
             _state[mid] = "ready"
         except Exception as e:
             _state[mid] = f"error: {e}"
             raise
     return _models[mid]
+
+
+def _align(m, segs: list, samples: int) -> list:
+    """(word, start, end, probability) for text just decoded from one window, without decoding again. Same post-processing
+    as faster-whisper's own word_timestamps. Uses its internals: the version is pinned in requirements.lock."""
+    from faster_whisper.tokenizer import Tokenizer
+
+    if not segs:
+        return []
+    window = [dict(seek=0, start=0.0, end=samples / 16000, tokens=s.tokens) for s in segs]
+    tokenizer = Tokenizer(m.hf_tokenizer, True, task="transcribe", language="th")
+    m.add_word_timestamps([window], tokenizer, m.encoded, samples // 160, "\"'“¿([{-", "\"'.。,，!！?？:：”)]}、", 0.0)
+    return [(w["word"], w["start"], w["end"], w["probability"]) for s in window for w in s["words"]]
 
 
 def _source(mid: str) -> dict:
@@ -113,16 +133,18 @@ def transcribe(
         truncated = any(len(s.tokens) >= m.max_length // 2 for s in text_segs)
         words = []
         if want_ts and not truncated:  # web decodes a truncated piece again in shorter parts
-            # The word-timestamp decode of the same audio spells the same text plus a made-up tail after the speech ends
-            # ("สวัสดีครับ", "อ่ะ", or one word repeated to the token limit): keep only as many words as the clean text has.
-            keep, n = [], len(text.replace(" ", ""))
-            for s in decode(True):
-                keep += s.words or []
-            for w in keep:
-                if n <= 0:
-                    break
-                words.append([w.word, round(w.start, 3), round(w.end, 3), round(w.probability, 3)])
-                n -= len(w.word.replace(" ", ""))
+            if len(audio) <= WINDOW_S * 16000:
+                keep = _align(m, text_segs, len(audio))
+            else:
+                # The word-timestamp decode of the same audio spells the same text plus a made-up tail after the speech ends
+                # ("สวัสดีครับ", "อ่ะ", or one word repeated to the token limit): keep only as many words as the clean text has.
+                keep, n = [], len(text.replace(" ", ""))
+                for w in (w for s in decode(True) for w in s.words or []):
+                    if n <= 0:
+                        break
+                    keep.append((w.word, w.start, w.end, w.probability))
+                    n -= len(w.word.replace(" ", ""))
+            words = [[w, *(round(float(v), 3) for v in times)] for w, *times in keep]
         dt = time.perf_counter() - t0
     return dict(
         model=model,
@@ -132,3 +154,34 @@ def transcribe(
         model_seconds=round(dt, 4),
         notes=[] if want_ts else ["no timestamps requested"],
     )
+
+
+def _selftest():
+    """No speech needed: a stub aligner, one text token per 0.1 s. Fails if a faster-whisper update breaks what _align relies on."""
+    import inspect
+    from types import SimpleNamespace as NS
+
+    from faster_whisper import WhisperModel
+    from faster_whisper.tokenizer import Tokenizer
+    from tokenizers import Tokenizer as HfTokenizer
+
+    assert "self.encode(" in inspect.getsource(WhisperModel.generate_segments)  # Model.encode must see the output
+    m = WhisperModel.__new__(WhisperModel)
+    m.hf_tokenizer = HfTokenizer.from_file(f"{DERIVED}/{IDS[0]}-int8/tokenizer.json")
+    m.frames_per_second, m.tokens_per_second, m.encoded = 100, 50, None
+    m.model = NS(
+        align=lambda _enc, _sot, texts, _frames, **_: [
+            NS(text_token_probs=[0.9] * len(t), alignments=[(i, i * 5) for i in range(len(t) + 1)]) for t in texts
+        ]
+    )
+    text = "สวัสดีครับ วันนี้ทดสอบ hello"
+    tokens = Tokenizer(m.hf_tokenizer, True, task="transcribe", language="th").encode(text)
+    words = _align(m, [NS(tokens=tokens)], 20 * 16000)
+    assert "".join(w[0] for w in words) == text, words
+    assert all(a[1] <= a[2] <= b[1] + 1e-6 for a, b in zip(words, words[1:])) and words[-1][2] <= len(tokens) * 0.1 + 1e-6, words
+    assert _align(m, [], 16000) == []
+    print("server.py selftest ok")
+
+
+if __name__ == "__main__":
+    _selftest()
