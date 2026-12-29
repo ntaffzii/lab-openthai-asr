@@ -301,6 +301,10 @@ def test_typhoon_api_is_opt_in_and_never_leaks_the_key(client, monkeypatch):
     assert jobs.typhoon_transcribe(b"wav")["text"] == "สวัสดี"
     assert sent["url"].startswith("https://api.opentyphoon.ai/") and sent["data"] == {"model": "typhoon-asr-realtime"}
     assert sent["headers"]["Authorization"] == "Bearer sk-secret-123"
+    answers[:] = [
+        httpx.Response(200, json={"text": "ค\u0e4d\u0e32 น\u0e4d\u0e49\u0e32 น\u0e49\u0e4d\u0e32"})
+    ]  # sara am sent as two characters
+    assert jobs.typhoon_transcribe(b"wav")["text"] == "ค\u0e33 น\u0e49\u0e33 น\u0e49\u0e33"
     for status in (401, 400):
         answers[:] = [httpx.Response(status, text="bad key sk-secret-123")]
         with pytest.raises(RuntimeError) as failed:

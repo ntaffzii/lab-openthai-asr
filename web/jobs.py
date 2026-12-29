@@ -6,6 +6,7 @@ Every finished piece is saved, so a failed or interrupted job goes on from the f
 
 import json
 import logging
+import re
 import threading
 import time
 import wave
@@ -24,6 +25,9 @@ RETRY_S = 5.0  # pause after an error of the queue itself (locked database, full
 
 wake = threading.Event()
 log = logging.getLogger("jobs")
+# The API sends sara am as two characters (nikhahit + aa, a tone mark in between or before). It looks the same on screen,
+# but NFC does not join them, so search misses the word and the scorer counts two errors.
+SPLIT_AM = re.compile("\u0e4d([\u0e48-\u0e4b]?)\u0e32")
 
 
 def typhoon_transcribe(wav: bytes) -> dict:
@@ -48,7 +52,7 @@ def typhoon_transcribe(wav: bytes) -> dict:
             time.sleep(2**attempt)
             continue
         if r.status_code == 200:
-            return dict(text=r.json()["text"], model_seconds=time.perf_counter() - t0)
+            return dict(text=SPLIT_AM.sub("\\1\u0e33", r.json()["text"]), model_seconds=time.perf_counter() - t0)
         if r.status_code in (401, 403):  # never pass their message on: it may quote the key
             raise RuntimeError("Typhoon API ไม่รับ key นี้")
         if r.status_code != 429 and r.status_code < 500:
