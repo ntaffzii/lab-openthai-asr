@@ -1,9 +1,9 @@
 """Back up and restore the web's data: the SQLite database and the stored audio.
 
-  python backup.py save <dir>           -> <dir>/lab-<UTC time>.tar, safe while the web is running
-  python backup.py restore <file.tar>   stop the web first; audio already there is kept, the database is replaced
-                                        (the old one stays as lab.db.replaced)
-  python backup.py --selftest
+python backup.py save <dir>           -> <dir>/lab-<UTC time>.tar, safe while the web is running
+python backup.py restore <file.tar>   stop the web first; audio already there is kept, the database is replaced
+                                      (the old one stays as lab.db.replaced)
+python backup.py --selftest
 """
 
 import os

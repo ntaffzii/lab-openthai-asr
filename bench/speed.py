@@ -66,7 +66,14 @@ def done():
 def save(row):
     with open(RAW, "a", encoding="utf-8") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
-    print(time.strftime("%H:%M:%S"), row["key"], f"{row['x_realtime']}x", f"rss {row.get('peak_rss_gb')}", f"load {row['load_before']}%", flush=True)
+    print(
+        time.strftime("%H:%M:%S"),
+        row["key"],
+        f"{row['x_realtime']}x",
+        f"rss {row.get('peak_rss_gb')}",
+        f"load {row['load_before']}%",
+        flush=True,
+    )
 
 
 def bench(*cmd):
@@ -84,7 +91,9 @@ def run_http(group):
         sh("docker", "compose", "run", "-d", "--no-deps", "--name", NAME, "-e", f"THREADS={threads}", f"engine-{engine}")
         try:
             url = f"http://{NAME}:{PORT[engine]}"
-            bench("-c", f"import time,httpx\nfor _ in range(60):\n  try: httpx.get('{url}/health'); break\n  except Exception: time.sleep(1)")
+            bench(
+                "-c", f"import time,httpx\nfor _ in range(60):\n  try: httpx.get('{url}/health'); break\n  except Exception: time.sleep(1)"
+            )
             load = host_load()
             t0 = time.time()
             out = bench("decode_http.py", url, model, MANIFEST, "/tmp/o.jsonl", "--limit", str(CLIPS[group]),

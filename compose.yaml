@@ -1,4 +1,4 @@
-# Services are added phase by phase: engine-nemo, engine-onnx, engine-whisper now; engine-onnx, engine-whisper, web, bench follow (PLAN.md Rev 7).
+# web + three engines; "bench" only with --profile bench. Setup steps are in README.md.
 name: lab-openthai-asr
 
 services:

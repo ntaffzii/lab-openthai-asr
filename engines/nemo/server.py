@@ -113,4 +113,6 @@ def transcribe(
     tokens = _tokens(hyp) if want_ts else []
     if want_ts and not tokens and not notes:
         notes.append("model returned no timestamps")
-    return dict(model=model, text=hyp.text if hasattr(hyp, "text") else str(hyp), words=[], tokens=tokens, model_seconds=round(dt, 4), notes=notes)
+    return dict(
+        model=model, text=hyp.text if hasattr(hyp, "text") else str(hyp), words=[], tokens=tokens, model_seconds=round(dt, 4), notes=notes
+    )

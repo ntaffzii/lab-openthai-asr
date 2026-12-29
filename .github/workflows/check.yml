@@ -1,0 +1,33 @@
+# Lint, formatting, web tests with a fake engine, and the self-tests that need no model or audio.
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: pip install ruff==0.17.8
+      - run: ruff check bench engines web tests
+      - run: ruff format --check bench engines web tests
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t lab-web --build-context bench=./bench ./web
+      - name: Web tests
+        run: >
+          docker run --rm -v ./tests:/tests:ro lab-web
+          sh -c "pip install -q pytest==9.2.0 httpx && pytest -q -p no:cacheprovider /tests/test_api.py"
+      - name: Self-tests
+        run: >
+          docker run --rm -v ./bench:/bench:ro -e PYTHONDONTWRITEBYTECODE=1 lab-web
+          sh -ec "for f in backup review segment /bench/score /bench/analyze /bench/long_audio; do python \$f.py --selftest; done"

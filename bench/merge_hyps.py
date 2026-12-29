@@ -1,6 +1,6 @@
 """Print <base> with every clip that also appears in <override> taken from <override> (both hyps.jsonl).
 
-  python merge_hyps.py <base.hyps.jsonl> <override.hyps.jsonl> > merged.hyps.jsonl
+python merge_hyps.py <base.hyps.jsonl> <override.hyps.jsonl> > merged.hyps.jsonl
 """
 
 import json

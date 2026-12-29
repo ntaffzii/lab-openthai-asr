@@ -114,9 +114,7 @@ def sync(path: Path):
             os.close(fd)
 
 
-def add_recording(
-    rid: str, title: str, source_name: str, duration_s: float, peaks: list, note: str | None = None
-):
+def add_recording(rid: str, title: str, source_name: str, duration_s: float, peaks: list, note: str | None = None):
     with db() as con:
         con.execute(
             "INSERT INTO recordings(id, title, source_name, duration_s, peaks_json, created_at, note) VALUES (?,?,?,?,?,?,?)",
@@ -137,8 +135,10 @@ def add_job(rid: str, model: str, options: dict) -> str:
 def pending_jobs(rid: str) -> int:
     """Jobs that still need the full-quality copy: waiting, running, or failed with finished pieces to resume from."""
     with db() as con:
-        sql = ("SELECT COUNT(*) FROM jobs WHERE recording_id=? AND (status IN ('queued','running') "
-               "OR (status='error' AND id IN (SELECT job_id FROM job_pieces)))")
+        sql = (
+            "SELECT COUNT(*) FROM jobs WHERE recording_id=? AND (status IN ('queued','running') "
+            "OR (status='error' AND id IN (SELECT job_id FROM job_pieces)))"
+        )
         return con.execute(sql, (rid,)).fetchone()[0]
 
 
@@ -244,15 +244,25 @@ def recordings(limit: int = 50, q: str = "") -> list:
         )
         args = [like, like]
     with db() as con:
-        rows = [dict(r) for r in con.execute(
-            f"SELECT id, title, duration_s, created_at, note FROM recordings {where}ORDER BY created_at DESC, rowid DESC LIMIT ?",
-            (*args, limit))]
+        rows = [
+            dict(r)
+            for r in con.execute(
+                f"SELECT id, title, duration_s, created_at, note FROM recordings {where}ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                (*args, limit),
+            )
+        ]
         for r in rows:
-            r["jobs"] = [dict(j) for j in con.execute(
-                "SELECT id, model, status, pieces_done, pieces_total, error, transcript_id FROM jobs "
-                "WHERE recording_id=? ORDER BY created_at, rowid", (r["id"],))]
+            r["jobs"] = [
+                dict(j)
+                for j in con.execute(
+                    "SELECT id, model, status, pieces_done, pieces_total, error, transcript_id FROM jobs "
+                    "WHERE recording_id=? ORDER BY created_at, rowid",
+                    (r["id"],),
+                )
+            ]
             done, total = con.execute(
-                "SELECT COALESCE(SUM(checked), 0), COUNT(*) FROM reference_segments WHERE recording_id=?", (r["id"],)).fetchone()
+                "SELECT COALESCE(SUM(checked), 0), COUNT(*) FROM reference_segments WHERE recording_id=?", (r["id"],)
+            ).fetchone()
             r["reference"] = dict(checked=done, total=total) if total else None
     return rows
 
@@ -269,8 +279,10 @@ def recording(rid: str) -> dict | None:
         out = dict(row)
         out["peaks"] = json.loads(out.pop("peaks_json") or "[]")
         out["jobs"] = [dict(j) for j in con.execute("SELECT * FROM jobs WHERE recording_id=? ORDER BY created_at, rowid", (rid,))]
-        out["transcripts"] = [transcript(t["id"], con) for t in con.execute(
-            "SELECT id FROM transcripts WHERE recording_id=? ORDER BY created_at, rowid", (rid,)).fetchall()]
+        out["transcripts"] = [
+            transcript(t["id"], con)
+            for t in con.execute("SELECT id FROM transcripts WHERE recording_id=? ORDER BY created_at, rowid", (rid,)).fetchall()
+        ]
     return out
 
 
@@ -325,10 +337,21 @@ def reference(rid: str) -> dict | None:
         rows = con.execute("SELECT * FROM reference_segments WHERE recording_id=? ORDER BY idx", (rid,)).fetchall()
     if not rows:
         return None
-    return dict(base_transcript_id=rows[0]["base_transcript_id"], segments=[
-        dict(idx=r["idx"], start=r["start_s"], end=r["end_s"], text=r["text"], checked=bool(r["checked"]), edited=bool(r["edited"]),
-             words=json.loads(r["words_json"] or "[]"))
-        for r in rows])
+    return dict(
+        base_transcript_id=rows[0]["base_transcript_id"],
+        segments=[
+            dict(
+                idx=r["idx"],
+                start=r["start_s"],
+                end=r["end_s"],
+                text=r["text"],
+                checked=bool(r["checked"]),
+                edited=bool(r["edited"]),
+                words=json.loads(r["words_json"] or "[]"),
+            )
+            for r in rows
+        ],
+    )
 
 
 def start_reference(rid: str, transcript_id: str):

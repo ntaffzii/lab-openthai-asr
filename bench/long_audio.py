@@ -183,7 +183,9 @@ def run(minutes: float, models: list[str], web: str, keep: bool, head: str, int8
     wav, _ = paths(minutes)
     if not os.path.exists(wav):
         make(minutes)
-    options = {"head": head, "int8": int8} | ({"device": os.environ["DEVICE_TAG"]} if os.environ.get("DEVICE_TAG") else {})  # keeps GPU rows apart from CPU rows
+    options = {"head": head, "int8": int8} | (
+        {"device": os.environ["DEVICE_TAG"]} if os.environ.get("DEVICE_TAG") else {}
+    )  # keeps GPU rows apart from CPU rows
     todo = [m for m in models if not already(load_rows(), "web", minutes, m, options)]
     if not todo:
         print(f"{minutes:g} min: already scored for {', '.join(models)}")

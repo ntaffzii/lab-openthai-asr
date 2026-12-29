@@ -15,7 +15,9 @@ import sys
 import tarfile
 import urllib.request
 
-ICONS = "upload mic play pause rotate-ccw rotate-cw search pencil download moon file-audio circle-check loader-circle clock git-compare".split()
+ICONS = (
+    "upload mic play pause rotate-ccw rotate-cw search pencil download moon file-audio circle-check loader-circle clock git-compare".split()
+)
 
 
 def fetch(url: str) -> bytes:

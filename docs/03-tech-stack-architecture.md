@@ -11,7 +11,7 @@
 | เสียง | PyAV (`av`, ffmpeg ในตัว) | อ่านทุกฟอร์แมต resample 16 kHz mono encode Opus ไม่ต้องลง ffmpeg บน Windows |
 | engine-onnx | onnxruntime + sentencepiece + numpy + `EdgeASR`/`asr.py` ของ OpenThai | ตรงกับที่ iApp วัด; `asr.py` เพิ่มแค่ greedy loop ที่จดเวลา |
 | engine-nemo | torch (CPU) + `nemo_toolkit[asr]` pin ตาม model card OpenThai (torch 2.13, NeMo commit `cf724ac`) | รัน Typhoon ASR Edge และ OpenThai `.nemo` (parity) |
-| engine-whisper | faster-whisper (CTranslate2 int8); transformers ใช้เฉพาะ profile bench สำหรับ parity | เร็วบน CPU, word timestamp ในตัว |
+| engine-whisper | faster-whisper (CTranslate2 int8) | เร็วบน CPU, word timestamp ในตัว |
 | Typhoon API | `httpx` → `https://api.opentyphoon.ai/v1/audio/transcriptions` | OpenAI-compatible; ไม่ต้องลง SDK `openai` |
 | ประเมินผล | jiwer, pythainlp, datasets, numpy | มาตรฐาน รองรับไทย |
 | DB | SQLite (`sqlite3`, WAL, `foreign_keys=ON`, `PRAGMA user_version`) ใน named volume | ไฟล์เดียว ไม่ต้องมี DB server/ORM |
@@ -48,28 +48,28 @@ flowchart LR
 - เฉพาะ `web` เปิดพอร์ต (`127.0.0.1:8100`); engine อยู่ในเครือข่ายภายใน
 
 **Volumes:** `appdata` (named — `lab.db`, `audio/`) ห้ามใช้ bind mount ของ Windows · `hf-cache` (named) · `datasets` (named) · `./results` (bind, ให้เปิดดูจาก Windows) · `run.ps1 backup` = tar `appdata` ออก H:
-**ทรัพยากร:** `.wslconfig` RAM 24 GB / 16 threads; `mem_limit` web 2 GB, engine-onnx 2 GB, engine-nemo 6 GB, engine-whisper 8 GB
-**Profiles:** ปกติ = web + 3 engine · `bench` เพิ่ม service `bench` · `dev` เพิ่ม tailwind --watch + uvicorn --reload (bind mount โค้ด)
+**ทรัพยากร:** ใช้ RAM ของ Docker ตามค่าเริ่มต้น (เครื่องนี้ 16 GB); `mem_limit` web 3 GB, engine-onnx 3 GB, engine-nemo 6 GB, engine-whisper 8 GB
+**Profiles:** ปกติ = web + 3 engine · `bench` เพิ่ม service `bench` · โค้ดของ web และ engine อยู่ใน image แก้แล้วต้อง build ใหม่
 
 ## Directory Structure
 
 ```text
 lab-openthai-asr/
   README.md AGENTS.md CLAUDE.md DESIGN.md PLAN.md REPORT.md docs/01–05
-  compose.yaml  .env.example  .wslconfig.example  run.ps1
+  compose.yaml  .env.example  ruff.toml  run.ps1  .github/workflows/check.yml
   web/
-    Dockerfile pyproject.toml
-    app.py store.py jobs.py audio.py engines.py
-    templates/  base transcribe recordings viewer compare benchmark _icons
-    static/  css/input.css  js/{transcribe,viewer,compare,benchmark}.js  vendor/{basecoat,chart,fonts}
+    Dockerfile requirements.lock assets.lock.json fetch_assets.py   # ไฟล์ UI ดาวน์โหลดตอน build
+    app.py store.py jobs.py audio.py models.py segment.py review.py backup.py
+    templates/  base transcribe history viewer compare benchmark _models _dialogs
+    static/  css/input.css  js/
   engines/
     common.py                       # สัญญา HTTP เดียวกัน (copy เข้าแต่ละ image)
     onnx/  Dockerfile server.py asr.py
     nemo/  Dockerfile server.py
     whisper/ Dockerfile Dockerfile.convert server.py convert.py   # convert.py ดาวน์โหลดตาม revision ที่ล็อกแล้วแปลงเป็น CTranslate2 int8
   bench/
-    Dockerfile prep_data.py run_matrix.py score.py analyze.py long_audio.py parity_whisper.py
-  tests/test_api.py
+    Dockerfile requirements.lock prep_data.py decode_http.py score.py analyze.py long_audio.py speed.py run_*.sh ...
+  tests/test_api.py  tests/smoke_engine.py
   results/                          # bind mount
 ```
 
@@ -80,11 +80,10 @@ lab-openthai-asr/
 | onnxruntime, sentencepiece, numpy, soundfile | engine-onnx | ตามที่ `edge_onnx.py` ต้องการ |
 | torch 2.13 (CPU), nemo_toolkit[asr] @ commit `cf724ac`, Cython | engine-nemo | pin ตาม model card OpenThai |
 | faster-whisper, ctranslate2 | engine-whisper | แปลงโมเดลด้วย `ct2-transformers-converter --quantization int8` |
-| transformers, torch | bench (parity เท่านั้น) | ไม่อยู่ใน image ปกติ |
+| transformers, torch | image แปลง Whisper (`Dockerfile.convert`) | ใช้ครั้งเดียวตอนแปลงโมเดล |
 | fastapi, uvicorn, python-multipart, jinja2, httpx, av | web | |
-| jiwer, pythainlp, datasets | bench / web (score) | pythainlp ใช้ตัดคำ/พยางค์/ตัวเลข→คำอ่าน |
-| psutil | engines, bench | peak RAM |
-| ruff, pytest | dev | |
+| jiwer, pythainlp, rapidfuzz | bench; web ใช้ pythainlp กับ rapidfuzz ผ่าน `score.py` | pythainlp ใช้ตัดคำ/พยางค์/ตัวเลข→คำอ่าน |
+| ruff, pytest | dev และ GitHub Actions | |
 
 โมเดล (revision ต้อง pin ตอนดาวน์โหลด): `iapp/OpenThai2.1-ASR-Edge-20261205`, `typhoon-ai/typhoon-asr-edge`, `typhoon-ai/typhoon-whisper-turbo`, `typhoon-ai/typhoon-whisper-large-v3`, `typhoon-ai/typhoon-isan-asr-whisper`
 
@@ -92,12 +91,10 @@ lab-openthai-asr/
 
 ```powershell
 # Prerequisites: Docker Desktop (WSL2), git, uv (optional, for local lint/test)
-# .wslconfig (ใน %USERPROFILE%): [wsl2] memory=24GB processors=16   แล้ว wsl --shutdown
 
 copy .env.example .env                  # TYPHOON_API_KEY=... (ไม่บังคับ)
 docker compose build                    # ครั้งแรกนาน: NeMo + torch ~8–10 GB
 docker compose up -d
-docker compose run --rm bench smoke     # ทุก engine ถอด 1 คลิป
 start http://127.0.0.1:8100
 ```
 

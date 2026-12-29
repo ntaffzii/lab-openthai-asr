@@ -30,18 +30,34 @@ BASE = Path(__file__).parent
 RESULTS = Path(os.getenv("RESULTS_DIR", "/results"))
 MAX_BYTES = int(2.5 * 1024**3)
 DATASETS = [("fleurs", "FLEURS (เสียงอ่าน)"), ("tvspeech", "TVSpeech (รายการทีวี)"), ("isan", "อีสาน")]
-CLASSES = [("consonant", "พยัญชนะ"), ("leading_vowel", "สระหน้า"), ("above_below_vowel", "สระบน/ล่าง"), ("following_vowel", "สระหลัง"),
-           ("tone_mark", "วรรณยุกต์"), ("thanthakhat", "การันต์")]
+CLASSES = [
+    ("consonant", "พยัญชนะ"),
+    ("leading_vowel", "สระหน้า"),
+    ("above_below_vowel", "สระบน/ล่าง"),
+    ("following_vowel", "สระหลัง"),
+    ("tone_mark", "วรรณยุกต์"),
+    ("thanthakhat", "การันต์"),
+]
 BENCH_MODELS = [("openthai", "OpenThai Edge", "--model-openthai"), ("typhoon_edge", "Typhoon ASR Edge", "--model-typhoon")]
-VARIANTS = [("openthai", "OpenThai · NeMo TDT", "openthai_edge_nemo_tdt_fleurs"),
-            ("openthai_onnx", "OpenThai · ONNX TDT (ตัวที่เว็บใช้)", "openthai_onnx_tdt_fp32_fleurs"),
-            ("openthai_int8", "OpenThai · ONNX TDT int8", "openthai_onnx_tdt_int8_fleurs"),
-            ("openthai_ctc", "OpenThai · ONNX CTC", "openthai_onnx_ctc_fp32_fleurs"),
-            ("typhoon_edge", "Typhoon ASR Edge · NeMo TDT", "typhoon_asr_edge_tdt_fleurs")]
-CATEGORIES = [("with_digits", "มีตัวเลข"), ("without_digits", "ไม่มีตัวเลข"), ("with_latin_words", "มีคำอังกฤษ"),
-              ("without_latin_words", "ไม่มีคำอังกฤษ"), ("shorter_than_5s", "สั้นกว่า 5 วินาที"), ("5_to_15s", "5–15 วินาที"),
-              ("longer_than_15s", "ยาวกว่า 15 วินาที"), ("slow_speech", "พูดช้า"), ("medium_speech", "พูดปานกลาง"),
-              ("fast_speech", "พูดเร็ว")]
+VARIANTS = [
+    ("openthai", "OpenThai · NeMo TDT", "openthai_edge_nemo_tdt_fleurs"),
+    ("openthai_onnx", "OpenThai · ONNX TDT (ตัวที่เว็บใช้)", "openthai_onnx_tdt_fp32_fleurs"),
+    ("openthai_int8", "OpenThai · ONNX TDT int8", "openthai_onnx_tdt_int8_fleurs"),
+    ("openthai_ctc", "OpenThai · ONNX CTC", "openthai_onnx_ctc_fp32_fleurs"),
+    ("typhoon_edge", "Typhoon ASR Edge · NeMo TDT", "typhoon_asr_edge_tdt_fleurs"),
+]
+CATEGORIES = [
+    ("with_digits", "มีตัวเลข"),
+    ("without_digits", "ไม่มีตัวเลข"),
+    ("with_latin_words", "มีคำอังกฤษ"),
+    ("without_latin_words", "ไม่มีคำอังกฤษ"),
+    ("shorter_than_5s", "สั้นกว่า 5 วินาที"),
+    ("5_to_15s", "5–15 วินาที"),
+    ("longer_than_15s", "ยาวกว่า 15 วินาที"),
+    ("slow_speech", "พูดช้า"),
+    ("medium_speech", "พูดปานกลาง"),
+    ("fast_speech", "พูดเร็ว"),
+]
 WORST = 8
 
 
@@ -101,17 +117,27 @@ def benchmark_data() -> dict:
         for row in (read(name) or {}).get("rows", []):
             if row.get("speed"):
                 speed[row["run"]] = row["speed"]["x_realtime_model"]
-    runs = {"fleurs": ("openthai_edge_nemo_tdt_fleurs", "typhoon_asr_edge_tdt_fleurs"),
-            "tvspeech": ("openthai_onnx_tdt_fp32_tvspeech", "typhoon_asr_edge_tdt_tvspeech"),
-            "isan": ("openthai_onnx_tdt_fp32_isan", "typhoon_asr_edge_tdt_isan")}
+    runs = {
+        "fleurs": ("openthai_edge_nemo_tdt_fleurs", "typhoon_asr_edge_tdt_fleurs"),
+        "tvspeech": ("openthai_onnx_tdt_fp32_tvspeech", "typhoon_asr_edge_tdt_tvspeech"),
+        "isan": ("openthai_onnx_tdt_fp32_isan", "typhoon_asr_edge_tdt_isan"),
+    }
     rows = []
     for key, label in DATASETS:
         if key not in analysis:
             continue
         systems, paired = analysis[key]["systems"], analysis[key]["paired"]["all"]
-        rows.append(dict(key=key, label=label, clips=systems["openthai"]["clips"],
-                         openthai=systems["openthai"], typhoon=systems["typhoon_edge"], paired=paired,
-                         speed=[speed.get(r) for r in runs[key]]))
+        rows.append(
+            dict(
+                key=key,
+                label=label,
+                clips=systems["openthai"]["clips"],
+                openthai=systems["openthai"],
+                typhoon=systems["typhoon_edge"],
+                paired=paired,
+                speed=[speed.get(r) for r in runs[key]],
+            )
+        )
     charts = []
     if rows:
         labels = [r["label"] for r in rows]
@@ -119,33 +145,65 @@ def benchmark_data() -> dict:
         def series(pick):
             return [dict(label=m[1], color=m[2], values=[pick(r, i) for r in rows]) for i, m in enumerate(BENCH_MODELS)]
 
-        charts.append(dict(id="chart-cer", labels=labels, unit="CER (%)",
-                           series=series(lambda r, i: r["openthai" if i == 0 else "typhoon"]["cer"])))
+        charts.append(
+            dict(id="chart-cer", labels=labels, unit="CER (%)", series=series(lambda r, i: r["openthai" if i == 0 else "typhoon"]["cer"]))
+        )
         charts.append(dict(id="chart-speed", labels=labels, unit="เท่าของเวลาจริง", series=series(lambda r, i: r["speed"][i])))
         fleurs = analysis["fleurs"]["systems"]
-        charts.append(dict(id="chart-chars", labels=[c[1] for c in CLASSES], unit="อัตราผิด (%) บน FLEURS",
-                           series=[dict(label=m[1], color=m[2], values=[fleurs[m[0]]["char_classes"][c[0]]["error_rate"] for c in CLASSES])
-                                   for m in BENCH_MODELS]))
+        charts.append(
+            dict(
+                id="chart-chars",
+                labels=[c[1] for c in CLASSES],
+                unit="อัตราผิด (%) บน FLEURS",
+                series=[
+                    dict(label=m[1], color=m[2], values=[fleurs[m[0]]["char_classes"][c[0]]["error_rate"] for c in CLASSES])
+                    for m in BENCH_MODELS
+                ],
+            )
+        )
     robust = read("robustness.json")
     if robust:
-        charts.append(dict(id="chart-robust", labels=[r["label"] for r in robust["rows"]], unit="CER (%)",
-                           series=[dict(label=m[1], color=m[2], values=[r[m[0]] for r in robust["rows"]]) for m in BENCH_MODELS]))
+        charts.append(
+            dict(
+                id="chart-robust",
+                labels=[r["label"] for r in robust["rows"]],
+                unit="CER (%)",
+                series=[dict(label=m[1], color=m[2], values=[r[m[0]] for r in robust["rows"]]) for m in BENCH_MODELS],
+            )
+        )
     return dict(rows=rows, charts=charts, robust=robust, **benchmark_details(analysis, speed, rows))
 
 
-LADDER = [("openthai-edge", False, "OpenThai"), ("typhoon-asr-edge", False, "Typhoon Edge"), ("typhoon-whisper-turbo", False, "Whisper Turbo"),
-          ("typhoon-whisper-turbo", True, "Turbo บน GPU"), ("typhoon-whisper-large-v3", False, "Whisper Large-v3"), ("typhoon-isan-whisper", False, "Whisper Isan")]
+LADDER = [
+    ("openthai-edge", False, "OpenThai"),
+    ("typhoon-asr-edge", False, "Typhoon Edge"),
+    ("typhoon-whisper-turbo", False, "Whisper Turbo"),
+    ("typhoon-whisper-turbo", True, "Turbo บน GPU"),
+    ("typhoon-whisper-large-v3", False, "Whisper Large-v3"),
+    ("typhoon-isan-whisper", False, "Whisper Isan"),
+]
 
 
 def length_ladder(doc: dict) -> dict:
     """phase3_length.json as a minutes x system grid (web path) plus the whole-file direct rows."""
     rows = doc["rows"]
-    web = {(r["model"], r.get("options", {}).get("device") == "gpu", r["minutes"]): r for r in rows if r["mode"] == "web" and r["status"] == "done"}
+    web = {
+        (r["model"], r.get("options", {}).get("device") == "gpu", r["minutes"]): r
+        for r in rows
+        if r["mode"] == "web" and r["status"] == "done"
+    }
     labels = {m: label for m, gpu, label in LADDER if not gpu}
-    direct = [dict(r, system=labels[r["model"]] + (" (GPU)" if r.get("options", {}).get("device") == "gpu" else "")) for r in rows if r["mode"] == "direct"]
-    return dict(head=[c[2] for c in LADDER], machine=doc.get("machine"),
-                grid=[(m, [web.get((model, gpu, m)) for model, gpu, _ in LADDER]) for m in sorted({k[2] for k in web})],
-                direct=sorted(direct, key=lambda r: (r["minutes"], r["system"])))
+    direct = [
+        dict(r, system=labels[r["model"]] + (" (GPU)" if r.get("options", {}).get("device") == "gpu" else ""))
+        for r in rows
+        if r["mode"] == "direct"
+    ]
+    return dict(
+        head=[c[2] for c in LADDER],
+        machine=doc.get("machine"),
+        grid=[(m, [web.get((model, gpu, m)) for model, gpu, _ in LADDER]) for m in sorted({k[2] for k in web})],
+        direct=sorted(direct, key=lambda r: (r["minutes"], r["system"])),
+    )
 
 
 def speed_tables(res: dict) -> dict:
@@ -158,10 +216,18 @@ def speed_tables(res: dict) -> dict:
         for int8 in (False, True):
             cells = {r["threads"]: r for r in edge if (r["options"]["head"], r["options"]["int8"]) == (head, int8)}
             if cells:
-                grid.append(dict(label=f"{head.upper()}, {'int8' if int8 else 'fp32'}", cells=[cells.get(t) for t in threads],
-                                 ram=max(r["peak_rss_gb"] for r in cells.values())))
-    others = [dict(r, label=models.MODELS[r["model"]]["label"], beam=r["options"].get("beam"), words=r["options"].get("timestamps", False))
-              for r in http if r["model"] != "openthai-edge"]
+                grid.append(
+                    dict(
+                        label=f"{head.upper()}, {'int8' if int8 else 'fp32'}",
+                        cells=[cells.get(t) for t in threads],
+                        ram=max(r["peak_rss_gb"] for r in cells.values()),
+                    )
+                )
+    others = [
+        dict(r, label=models.MODELS[r["model"]]["label"], beam=r["options"].get("beam"), words=r["options"].get("timestamps", False))
+        for r in http
+        if r["model"] != "openthai-edge"
+    ]
     native = {}
     for r in res["rows"]:
         if r["kind"] == "native":
@@ -171,10 +237,19 @@ def speed_tables(res: dict) -> dict:
 
 def benchmark_details(analysis: dict, speed: dict, rows: list) -> dict:
     """The tables under the charts; each one is empty when its result file is missing."""
-    reported = {"fleurs": (read("phase1_fleurs_th_test.json") or {}).get("reported_by_iapp", {}),
-                **(read("phase2_tvspeech_isan.json") or {}).get("reported_by_iapp", {})}
-    claims = [dict(label=r["label"], values=[(reported.get(r["key"], {}).get(m[0]), r["openthai" if i == 0 else "typhoon"]["cer"])
-                                             for i, m in enumerate(BENCH_MODELS)]) for r in rows]
+    reported = {
+        "fleurs": (read("phase1_fleurs_th_test.json") or {}).get("reported_by_iapp", {}),
+        **(read("phase2_tvspeech_isan.json") or {}).get("reported_by_iapp", {}),
+    }
+    claims = [
+        dict(
+            label=r["label"],
+            values=[
+                (reported.get(r["key"], {}).get(m[0]), r["openthai" if i == 0 else "typhoon"]["cer"]) for i, m in enumerate(BENCH_MODELS)
+            ],
+        )
+        for r in rows
+    ]
     fleurs = analysis.get("fleurs", {}).get("systems", {})
     variants = [dict(label=label, speed=speed.get(run), **fleurs[key]) for key, label, run in VARIANTS if key in fleurs]
     categories, worst = [], []
@@ -193,9 +268,18 @@ def benchmark_details(analysis: dict, speed: dict, rows: list) -> dict:
         whisper = [dict(label=label, **whisper["sets"][key]) for key, label in DATASETS if key in whisper["sets"]]
     ladder = read("phase3_length.json")
     phase4 = read("phase4_speed.json")
-    return dict(claims=claims, variants=variants, categories=categories, worst=worst, pieces=read("piece_length.json"), whisper=whisper,
-                ladder=length_ladder(ladder) if ladder else None, speeds=speed_tables(phase4) if phase4 else None,
-                machine=meta.get("machine"), datasets=meta.get("datasets"))
+    return dict(
+        claims=claims,
+        variants=variants,
+        categories=categories,
+        worst=worst,
+        pieces=read("piece_length.json"),
+        whisper=whisper,
+        ladder=length_ladder(ladder) if ladder else None,
+        speeds=speed_tables(phase4) if phase4 else None,
+        machine=meta.get("machine"),
+        datasets=meta.get("datasets"),
+    )
 
 
 def page(request: Request, name: str, **context):
@@ -416,7 +500,8 @@ def attachment(transcript: dict, title: str, fmt: str, timestamps: bool) -> Resp
     stem = title.rsplit(".", 1)[0]
     kind = {"srt": "application/x-subrip", "vtt": "text/vtt", "txt": "text/plain", "json": "application/json"}[fmt]
     return Response(
-        store.export(transcript, fmt, timestamps), media_type=f"{kind}; charset=utf-8",
+        store.export(transcript, fmt, timestamps),
+        media_type=f"{kind}; charset=utf-8",
         headers={"Content-Disposition": f"attachment; filename=\"transcript.{fmt}\"; filename*=UTF-8''{quote(stem)}.{fmt}"},
     )
 

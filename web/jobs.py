@@ -36,8 +36,11 @@ def typhoon_transcribe(wav: bytes) -> dict:
         t0 = time.perf_counter()
         try:
             r = httpx.post(
-                models.TYPHOON_URL, headers={"Authorization": f"Bearer {key}"}, timeout=120,
-                files={"file": ("piece.wav", wav, "audio/wav")}, data={"model": "typhoon-asr-realtime"},
+                models.TYPHOON_URL,
+                headers={"Authorization": f"Bearer {key}"},
+                timeout=120,
+                files={"file": ("piece.wav", wav, "audio/wav")},
+                data={"model": "typhoon-asr-realtime"},
             )
         except httpx.TransportError as e:
             if attempt == 6:
@@ -65,8 +68,10 @@ def engine_transcribe(model: str, wav: bytes, options: dict) -> dict:
     while True:
         try:
             r = httpx.post(
-                f"{url}/transcribe", files={"file": ("piece.wav", wav, "audio/wav")},
-                data={"model": model, "options": json.dumps(options)}, timeout=1800,
+                f"{url}/transcribe",
+                files={"file": ("piece.wav", wav, "audio/wav")},
+                data={"model": model, "options": json.dumps(options)},
+                timeout=1800,
             )
         except httpx.ConnectError as e:
             if time.monotonic() >= deadline:  # by the clock: looking up a stopped container takes seconds by itself

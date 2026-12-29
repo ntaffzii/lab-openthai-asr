@@ -1,6 +1,6 @@
 """Web API tests with a fake engine (no model needed). Run inside the web image:
 
-  docker compose run --rm --no-deps -v ./tests:/tests:ro web sh -c "pip install -q pytest httpx && pytest -q -p no:cacheprovider /tests/test_api.py"
+docker compose run --rm --no-deps -v ./tests:/tests:ro web sh -c "pip install -q pytest httpx && pytest -q -p no:cacheprovider /tests/test_api.py"
 """
 
 import io
@@ -559,14 +559,19 @@ def test_engine_waits_and_timeouts(monkeypatch):
 def test_a_version_3_database_is_migrated_with_its_data(monkeypatch, tmp_path):
     monkeypatch.setattr(store, "DATA", tmp_path)
     con = sqlite3.connect(tmp_path / "lab.db")
-    con.executescript(store.SCHEMA + "ALTER TABLE recordings ADD COLUMN note TEXT;" + store.REFERENCE_SCHEMA + """
+    con.executescript(
+        store.SCHEMA
+        + "ALTER TABLE recordings ADD COLUMN note TEXT;"
+        + store.REFERENCE_SCHEMA
+        + """
         INSERT INTO recordings VALUES ('r', 'ชื่อ', 'a.wav', 4.0, '[]', 'now', NULL);
         INSERT INTO transcripts VALUES ('t', 'r', 'openthai-edge', '{}', '[]', 1.0, 2.0, 'now');
         INSERT INTO segments VALUES ('t', 0, 0.0, 1.0, 'สวัสดี', '[]');
         INSERT INTO reference_segments VALUES ('r', 0, 0.0, 1.0, 'สวัสดี', '[]', 't', 1, 0);
         INSERT INTO jobs VALUES ('ok', 'r', 'openthai-edge', '{}', 'done', 3, 3, NULL, 't', 'now', 'now');
         INSERT INTO jobs VALUES ('bad', 'r', 'openthai-edge', '{}', 'error', 19, 32, 'x', NULL, 'now', 'now');
-        PRAGMA user_version=3;""")
+        PRAGMA user_version=3;"""
+    )
     con.commit()
     con.close()
     store.init()
@@ -577,5 +582,7 @@ def test_a_version_3_database_is_migrated_with_its_data(monkeypatch, tmp_path):
     rec = store.recording("r")
     assert rec["title"] == "ชื่อ" and rec["transcripts"][0]["segments"][0]["text"] == "สวัสดี"
     assert {j["id"]: (j["status"], j["pieces_done"], j["pieces_total"]) for j in rec["jobs"]} == {
-        "ok": ("done", 3, 3), "bad": ("error", 0, 32)}
+        "ok": ("done", 3, 3),
+        "bad": ("error", 0, 32),
+    }
     assert store.reference("r")["segments"][0]["checked"]

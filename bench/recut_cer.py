@@ -48,7 +48,9 @@ def main():
                 results += part
                 seconds += s
             text = " ".join(t[2].strip() for t in results)
-            out.write(json.dumps(dict(id=r["id"], pred_text=text, seconds=round(seconds, 4), pieces=len(results)), ensure_ascii=False) + "\n")
+            out.write(
+                json.dumps(dict(id=r["id"], pred_text=text, seconds=round(seconds, 4), pieces=len(results)), ensure_ascii=False) + "\n"
+            )
             print(f"{n}/{len(rows)} {r['id']} {r['duration_s']}s cut {len(spans)} -> {len(results)} pieces, {seconds:.1f}s", flush=True)
 
 

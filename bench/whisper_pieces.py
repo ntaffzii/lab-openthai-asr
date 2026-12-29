@@ -52,13 +52,24 @@ def run(minutes: float, model: str, max_s: float, kind: str) -> dict:
     e = sum(score.edits(ref, hyp))
     lens = sorted(len(t) for t in texts)
     row = dict(
-        minutes=minutes, model=model, piece_s=max_s, kind=kind, pieces=len(spans), words_not_spelling_text=mism,
-        cer=round(e / len(ref) * 100, 2), seconds=round(time.perf_counter() - t0, 1),
-        longest_piece_text_chars=lens[-1], median_piece_text_chars=lens[len(lens) // 2],
+        minutes=minutes,
+        model=model,
+        piece_s=max_s,
+        kind=kind,
+        pieces=len(spans),
+        words_not_spelling_text=mism,
+        cer=round(e / len(ref) * 100, 2),
+        seconds=round(time.perf_counter() - t0, 1),
+        longest_piece_text_chars=lens[-1],
+        median_piece_text_chars=lens[len(lens) // 2],
     )
     os.makedirs(f"{LONG}/../whisper_pieces", exist_ok=True)
     name = f"{LONG}/../whisper_pieces/{model}_{minutes:g}_{max_s:g}_{kind}.json"
-    json.dump([dict(span=[a / 16000, b / 16000], text=t) for (a, b), t in zip(spans, texts)], open(name, "w", encoding="utf-8"), ensure_ascii=False)
+    json.dump(
+        [dict(span=[a / 16000, b / 16000], text=t) for (a, b), t in zip(spans, texts)],
+        open(name, "w", encoding="utf-8"),
+        ensure_ascii=False,
+    )
     return row
 
 
