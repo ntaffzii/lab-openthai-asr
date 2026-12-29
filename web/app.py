@@ -266,6 +266,9 @@ def benchmark_details(analysis: dict, speed: dict, rows: list) -> dict:
     whisper = read("phase2_whisper.json")
     if whisper:  # same order as DATASETS, with the page's labels
         whisper = [dict(label=label, **whisper["sets"][key]) for key, label in DATASETS if key in whisper["sets"]]
+    api = read("typhoon_api.json")
+    if api:
+        api["rows"] = [dict(label=label, **api["sets"][key]) for key, label in DATASETS if key in api["sets"]]
     ladder = read("phase3_length.json")
     phase4 = read("phase4_speed.json")
     return dict(
@@ -275,6 +278,7 @@ def benchmark_details(analysis: dict, speed: dict, rows: list) -> dict:
         worst=worst,
         pieces=read("piece_length.json"),
         whisper=whisper,
+        api=api,
         ladder=length_ladder(ladder) if ladder else None,
         speeds=speed_tables(phase4) if phase4 else None,
         machine=meta.get("machine"),

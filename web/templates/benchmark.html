@@ -91,6 +91,21 @@
 </table></div>
 {% endif %}
 
+{% if api %}
+<h2 class="mt-8 mb-1 text-lg font-semibold">Typhoon API (cloud)</h2>
+<p class="text-muted-foreground mb-2 text-sm">CER (%) · ส่งทั้งคลิปของชุดทดสอบสาธารณะ วัดเมื่อ {{ api.run_date }} บริการอาจเปลี่ยนรุ่นได้โดยไม่แจ้ง · ผลต่างเป็น API ลบอีกระบบแบบจับคู่ ติดลบคือ API แม่นกว่า · เวลาไปกลับรวมเครือข่าย ไม่ใช่ความเร็วของโมเดล</p>
+<div tabindex="0" class="table-container"><table class="table">
+  <thead><tr><th>ชุดทดสอบ</th><th class="text-end">CER (95% CI)</th><th class="text-end">ผลต่างจาก OpenThai (95% CI)</th><th class="text-end">ผลต่างจาก Typhoon Edge (95% CI)</th><th class="text-end">ไปกลับต่อคลิป</th></tr></thead>
+  <tbody>
+  {% for r in api.rows %}
+    <tr><td>{{ r.label }}</td><td class="text-end tabular-nums">{{ '%.2f' % r.cer }} <span class="text-muted-foreground">({{ '%.2f' % r.cer_ci95[0] }}–{{ '%.2f' % r.cer_ci95[1] }})</span></td>
+      {% for p in (r.vs_openthai, r.vs_typhoon_edge) %}<td class="text-end tabular-nums">{{ '%+.2f' % p.diff }} <span class="text-muted-foreground">({{ '%+.2f' % p.diff_ci95[0] }} ถึง {{ '%+.2f' % p.diff_ci95[1] }})</span></td>{% endfor %}
+      <td class="text-end tabular-nums">{{ '%.1f' % r.median_round_trip_s }} วินาที</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+
 {% if speeds %}
 <h2 class="mt-8 mb-1 text-lg font-semibold">ความเร็วและ RAM</h2>
 <p class="text-muted-foreground mb-2 text-sm">เท่าของเวลาจริง ยิ่งสูงยิ่งเร็ว · คลิป FLEURS ทีละคลิป เปิด engine ใหม่ทุกค่า · โปรแกรมเบื้องหลังของเครื่องยังรันอยู่ ตัวเลขจึงแกว่งได้ · {{ speeds.machine }}</p>
